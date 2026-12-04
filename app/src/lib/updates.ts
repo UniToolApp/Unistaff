@@ -1,0 +1,35 @@
+import { useEffect, useState } from "react";
+import { call } from "./engine";
+
+const LAST = "unistaff.updates.last";
+export const AUTO = "unistaff.updates.auto";
+export const autoEnabled = () => localStorage.getItem(AUTO) !== "0";
+
+let state: { available: boolean; version?: string } = { available: false };
+const subs = new Set<() => void>();
+export function setUpdateState(s: typeof state) { state = s; subs.forEach((f) => f()); }
+export function useUpdateState() {
+  const [, f] = useState(0);
+  useEffect(() => { const s = () => f((x) => x + 1); subs.add(s); return () => void subs.delete(s); }, []);
+  return state;
+}
+
+/** Auto check: 4 s after start, at most every 6 hours, can be turned off. */
+export function useAutoUpdateCheck() {
+  useEffect(() => {
+    if (!autoEnabled()) return;
+    const tm = setTimeout(async () => {
+      const last = Number(localStorage.getItem(LAST) || 0);
+      const cached = JSON.parse(localStorage.getItem(LAST + ".v") || "null");
+      if (Date.now() - last < 6 * 3600 * 1000) { if (cached) setUpdateState(cached); return; }
+      try {
+        const r: any = await call("updates.check", {});
+        const s = { available: r.available, version: r.latest?.version };
+        localStorage.setItem(LAST, String(Date.now()));
+        localStorage.setItem(LAST + ".v", JSON.stringify(s));
+        setUpdateState(s);
+      } catch { /* offline: try next time */ }
+    }, 4000);
+    return () => clearTimeout(tm);
+  }, []);
+}

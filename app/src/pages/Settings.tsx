@@ -1,0 +1,485 @@
+import { ArchiveRestore, DatabaseBackup, Eye, EyeOff, FolderOpen, GripVertical, KeyRound, LogOut, Plus, RotateCcw, Save, Trash } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Button } from "../components/ui/button";
+import { Card, CardHeader, PageHeader } from "../components/ui/card";
+import { Field, Segmented, Switch } from "../components/ui/controls";
+import { useConfirm } from "../components/ui/dialog";
+import { Input, Textarea } from "../components/ui/input";
+import { EmptyState, SkeletonRows } from "../components/ui/misc";
+import { Select } from "../components/ui/select";
+import { useToast } from "../components/ui/toast";
+import { api, call } from "../lib/engine";
+import { openPath, pickFiles } from "../lib/files";
+import { errorText, useI18n, type Key, type Lang } from "../lib/i18n";
+import { useJob } from "../lib/job";
+import { useNav, type NavPosition, type NavSize } from "../lib/navprefs";
+import { GROUPS, PAGES } from "../lib/pages";
+import { navigate } from "../lib/router";
+import { useSession } from "../lib/session";
+import { useTheme, type Accent, type Backdrop, type Density, type Motion, type NavTone, type Theme } from "../lib/theme";
+import { useAsync } from "../lib/useAsync";
+import { cn, fmtBytes, fmtDateTime } from "../lib/utils";
+
+type Sec = "appearance" | "nav" | "language" | "data" | "rules" | "templates" | "account" | "about";
+
+export default function Settings({ route }: { route: string[] }) {
+  const { t } = useI18n();
+  const { can } = useSession();
+  const admin = can("admin", "write");
+  const secs: { id: Sec; label: Key }[] = [
+    { id: "appearance", label: "set.appearance" }, { id: "nav", label: "set.nav" }, { id: "language", label: "set.language" },
+    ...(can("admin") ? [{ id: "data" as Sec, label: "set.data" as Key }] : []),
+    ...(admin ? [{ id: "rules" as Sec, label: "set.rules" as Key }, { id: "templates" as Sec, label: "set.templates" as Key }] : []),
+    { id: "account", label: "set.account" }, { id: "about", label: "set.about" },
+  ];
+  const sec = secs.find((s) => s.id === route[1])?.id ?? "appearance";
+  return (
+    <>
+      <PageHeader title={t("set.title")} subtitle={t("set.sub")} />
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:h-fit lg:flex-col">
+          {secs.map((s) => (
+            <button key={s.id} onClick={() => navigate("settings", s.id)}
+              className={cn("shrink-0 rounded-md px-3 py-2 text-start text-[13.5px] transition-colors", s.id === sec ? "bg-accent-soft font-semibold text-accent-strong" : "text-muted hover:bg-surface-2 hover:text-fg")}>{t(s.label)}</button>
+          ))}
+        </nav>
+        <div key={sec} className="u-fade min-w-0 space-y-5">
+          {sec === "appearance" && <Appearance />}
+          {sec === "nav" && <NavSettings />}
+          {sec === "language" && <Language />}
+          {sec === "data" && <Data />}
+          {sec === "rules" && <Rules />}
+          {sec === "templates" && <Templates />}
+          {sec === "account" && <Account />}
+          {sec === "about" && <About />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4 last:border-0">
+      <div className="min-w-48 flex-1"><div className="text-[13.5px] font-medium">{label}</div>{hint && <div className="text-[12px] text-muted">{hint}</div>}</div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function Appearance() {
+  const { t } = useI18n();
+  const { look, set, reset } = useTheme();
+  const accents: { v: Accent; c: string }[] = [{ v: "green", c: "#2e7d57" }, { v: "blue", c: "#2563eb" }, { v: "orange", c: "#c2410c" }, { v: "graphite", c: "#475569" }];
+  return (
+    <Card>
+      <CardHeader title={t("set.appearance")} actions={<Button size="sm" variant="ghost" onClick={reset}><RotateCcw />{t("set.resetSection")}</Button>} />
+      <Row label={t("set.theme")}><Segmented<Theme> value={look.theme} onChange={(v) => set({ theme: v })} options={[{ value: "light", label: t("set.light") }, { value: "dark", label: t("set.dark") }, { value: "system", label: t("set.system") }]} /></Row>
+      <Row label={t("set.accent")}>
+        <div className="flex gap-2">
+          {accents.map((a) => (
+            <button key={a.v} aria-label={t(`set.${a.v}` as Key)} title={t(`set.${a.v}` as Key)} onClick={() => set({ accent: a.v })}
+              className={cn("size-8 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110", look.accent === a.v && "ring-2 ring-fg")} style={{ background: a.c }} />
+          ))}
+        </div>
+      </Row>
+      <Row label={t("set.navTone")}><Segmented<NavTone> value={look.navTone} onChange={(v) => set({ navTone: v })} options={[{ value: "dark", label: t("set.navDark") }, { value: "light", label: t("set.navLight") }, { value: "accent", label: t("set.navAccent") }]} /></Row>
+      <Row label={t("set.backdrop")}><Segmented<Backdrop> value={look.backdrop} onChange={(v) => set({ backdrop: v })} options={[{ value: "none", label: t("set.bdNone") }, { value: "paper", label: t("set.bdPaper") }, { value: "dots", label: t("set.bdDots") }, { value: "gradient", label: t("set.bdGradient") }]} /></Row>
+      <Row label={t("set.density")}><Segmented<Density> value={look.density} onChange={(v) => set({ density: v })} options={[{ value: "comfortable", label: t("set.comfortable") }, { value: "medium", label: t("set.medium") }, { value: "compact", label: t("set.compact") }]} /></Row>
+      <Row label={t("set.textSize")} hint="Ctrl + / Ctrl − / Ctrl 0">
+        <div className="flex items-center gap-3">
+          <input type="range" min={80} max={140} step={5} value={Math.round(look.zoom * 100)} onChange={(e) => set({ zoom: Number(e.target.value) / 100 })} className="w-48 accent-[var(--accent)]" />
+          <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{Math.round(look.zoom * 100)}%</span>
+        </div>
+      </Row>
+      <Row label={t("set.motion")}><Segmented<Motion> value={look.motion} onChange={(v) => set({ motion: v })} options={[{ value: "system", label: t("set.motionSystem") }, { value: "reduce", label: t("set.motionReduce") }]} /></Row>
+    </Card>
+  );
+}
+
+function NavSettings() {
+  const { t, lang } = useI18n();
+  const nav = useNav();
+  const { prefs } = nav;
+  const rtl = lang === "ar";
+  const [drag, setDrag] = useState<string | null>(null);
+  const side = prefs.position === "start" || prefs.position === "end";
+  // physical edge for the preview: in RTL "start" is the right edge
+  const edge = (p: NavPosition) => (p === "top" ? "top" : p === "bottom" ? "bottom" : (p === "start") === rtl ? "right" : "left");
+  const toPos = (e: "top" | "bottom" | "left" | "right"): NavPosition => (e === "top" ? "top" : e === "bottom" ? "bottom" : (e === "right") === rtl ? "start" : "end");
+  const cur = edge(prefs.position);
+  const bar: Record<string, string> = { top: "inset-x-2 top-2 h-4", bottom: "bottom-2 left-1/2 h-4 w-1/2 -translate-x-1/2", left: "inset-y-2 left-2 w-10", right: "inset-y-2 right-2 w-10" };
+  return (
+    <>
+      <Card>
+        <CardHeader title={t("set.nav")} description={t("set.navHint")} actions={<Button size="sm" variant="ghost" onClick={nav.reset}><RotateCcw />{t("set.resetSection")}</Button>} />
+        <div className="p-5">
+          <div dir="ltr" className="relative mx-auto h-48 max-w-md rounded-xl border border-border bg-surface-2"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+              const d = { top: y, bottom: 1 - y, left: x, right: 1 - x };
+              const best = (Object.entries(d).sort((a, b) => a[1] - b[1])[0][0]) as "top" | "bottom" | "left" | "right";
+              nav.set({ position: toPos(best) });
+            }}>
+            {(["top", "bottom", "left", "right"] as const).map((e) => e !== cur && (
+              <button key={e} aria-label={e} onClick={() => nav.set({ position: toPos(e) })}
+                className={cn("absolute rounded border-2 border-dashed border-border-strong/60 opacity-60 transition-opacity hover:opacity-100", bar[e])} />
+            ))}
+            <div draggable className={cn("absolute cursor-grab rounded bg-accent shadow-sm transition-all duration-300", bar[cur])} />
+            <div className={cn("absolute grid gap-1.5 transition-all duration-300", cur === "top" ? "inset-x-6 bottom-6 top-10" : cur === "bottom" ? "inset-x-6 bottom-10 top-6" : cur === "left" ? "bottom-6 left-16 right-6 top-6" : "bottom-6 left-6 right-16 top-6")}>
+              <div className="h-3 w-1/3 rounded bg-border-strong/50" /><div className="rounded bg-surface" />
+            </div>
+          </div>
+        </div>
+        <Row label={t("set.position")}>
+          <Segmented<NavPosition> value={prefs.position} onChange={(v) => nav.set({ position: v })} options={[
+            { value: "top", label: t("set.posTop") }, { value: "start", label: t(rtl ? "set.posStart" : "set.posStartLtr") },
+            { value: "end", label: t(rtl ? "set.posEnd" : "set.posEndLtr") }, { value: "bottom", label: t("set.posBottom") }]} />
+        </Row>
+        <Row label={t("set.size")}>
+          <Segmented<NavSize> value={prefs.size} onChange={(v) => nav.set({ size: v })} options={[{ value: "full", label: t("set.sizeFull") }, { value: "icons", label: t("set.sizeIcons") }, { value: "auto", label: t("set.sizeAuto") }]} />
+        </Row>
+        {side && prefs.size === "full" && (
+          <Row label={t("set.width")}>
+            <div className="flex items-center gap-3">
+              <input type="range" min={180} max={360} step={4} value={prefs.width} onChange={(e) => nav.set({ width: Number(e.target.value) }, false)} className="w-48 accent-[var(--accent)]" />
+              <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{prefs.width}px</span>
+            </div>
+          </Row>
+        )}
+        <Row label={t("set.pinLast")}><Switch checked={prefs.pinLast} onChange={(v) => { nav.set({ pinLast: v }, false); if (!v) nav.setPinned(null); }} /></Row>
+        <Row label={t("set.focus")} hint={t("set.focusHint")}><Button onClick={() => nav.setFocus(true)}>{t("set.focus")}</Button></Row>
+      </Card>
+      <Card>
+        <CardHeader title={t("set.order")} description={t("set.orderHint")} />
+        <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+          {GROUPS.map((g) => (
+            <div key={g}>
+              <div className="mb-1.5 text-[11.5px] font-semibold text-muted">{t(`group.${g}` as Key)}</div>
+              <ul className="space-y-1">
+                {prefs.order[g].map((id) => {
+                  const p = PAGES.find((x) => x.id === id)!;
+                  const hidden = prefs.hidden.includes(id);
+                  return (
+                    <li key={id} draggable onDragStart={() => setDrag(id)} onDragEnd={() => setDrag(null)}
+                      onDragOver={(e) => { if (drag && drag !== id && prefs.order[g].includes(drag)) { e.preventDefault(); nav.moveItem(g, drag, id); } }}
+                      className={cn("flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] transition-opacity", hidden && "opacity-50", drag === id && "opacity-40")}>
+                      <GripVertical className="size-4 cursor-grab text-muted" />
+                      <p.icon className="size-4 text-muted" />
+                      <span className="flex-1">{t(p.label)}</span>
+                      {!p.locked && <button aria-label={t("arrange.hide")} title={t("arrange.hide")} onClick={() => nav.toggleHidden(id)} className="text-muted hover:text-fg">{hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function Language() {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <Card>
+      <CardHeader title={t("set.language")} />
+      <Row label={t("c.language")}>
+        <Segmented<Lang> value={lang} onChange={setLang} options={[{ value: "ar", label: "العربية" }, { value: "en", label: "English" }]} />
+      </Row>
+    </Card>
+  );
+}
+
+function Data() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const job = useJob();
+  const session = useSession();
+  const { data: info } = useAsync<any>(() => api.info(), []);
+  const { data: backups, reload } = useAsync<any[]>(() => call("backup.list"), []);
+  const writable = session.can("admin", "write");
+  const restore = async (p: { path?: string; data?: string; name?: string }) => {
+    if (!(await confirm({ title: t("set.restore"), text: t("set.restoreConfirm"), danger: true, confirm: t("set.restore") }))) return;
+    try {
+      const r: any = await call("backup.restore", { path: p.path, data: p.data });
+      toast.success(t("set.restored"));
+      void reload();
+      await session.refresh();
+      if (r.signedOut) return;
+    } catch (e) { toast.error(errorText(t, e)); }
+  };
+  return (
+    <>
+      <Card>
+        <CardHeader title={t("set.data")} />
+        <Row label={t("set.backup")}>
+          {writable && <Button variant="primary" onClick={async () => { await job.exportFile({ method: "backup.create", params: {}, name: `UniStaff-${new Date().toISOString().slice(0, 10)}`, ext: "zip" }); void reload(); }}><DatabaseBackup />{t("set.backup")}</Button>}
+        </Row>
+        <Row label={t("set.restore")}>
+          {writable && <Button onClick={async () => { const f = await pickFiles({ multiple: false, extensions: ["zip"] }); if (f[0]) void restore(f[0]); }}><ArchiveRestore />{t("set.restore")}</Button>}
+        </Row>
+        <Row label={t("set.dataFolder")} hint={info ? <span dir="ltr" className="break-all">{info.dataDir}</span> : null}>
+          <Button disabled={!info} onClick={() => void openPath(info.dataDir)}><FolderOpen />{t("a.open")}</Button>
+        </Row>
+      </Card>
+      <Card>
+        <CardHeader title={t("set.backups")} />
+        {!backups?.length ? <EmptyState small title={t("c.nothing")} /> : (
+          <ul className="divide-y divide-border">
+            {backups.map((b) => (
+              <li key={b.path} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
+                <DatabaseBackup className="size-4 text-muted" />
+                <span className="flex-1 truncate" dir="ltr">{b.name}</span>
+                <span className="text-[12px] text-muted" dir="ltr">{fmtBytes(b.size)}</span>
+                <span className="w-40 text-end text-[12px] text-muted">{fmtDateTime(b.time, lang)}</span>
+                {writable && <Button size="sm" variant="ghost" onClick={() => void restore({ path: b.path })}>{t("a.restore")}</Button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+type RuleField = { path: string[]; label: Key; kind: "num" | "bool" | "money" };
+const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
+  { title: "set.sec.payroll", fields: [
+    { path: ["payroll", "maritalAllowance"], label: "set.r.maritalAllowance", kind: "money" }, { path: ["payroll", "childAllowance"], label: "set.r.childAllowance", kind: "money" },
+    { path: ["payroll", "maxChildren"], label: "set.r.maxChildren", kind: "num" }, { path: ["payroll", "retirementPct"], label: "set.r.retirementPct", kind: "num" },
+    { path: ["payroll", "taxPct"], label: "set.r.taxPct", kind: "num" }, { path: ["payroll", "eveningPct"], label: "set.r.eveningPct", kind: "num" },
+    { path: ["payroll", "eveningAllowances"], label: "set.r.eveningAllowances", kind: "bool" }, { path: ["payroll", "eveningRetirement"], label: "set.r.eveningRetirement", kind: "bool" },
+    { path: ["payroll", "workMinutesPerDay"], label: "set.r.workMinutesPerDay", kind: "num" }, { path: ["payroll", "dayBase"], label: "set.r.dayBase", kind: "num" },
+    { path: ["payroll", "deductApprovedAbsence"], label: "set.r.deductApprovedAbsence", kind: "bool" }, { path: ["payroll", "deductLate"], label: "set.r.deductLate", kind: "bool" },
+  ] },
+  { title: "set.sec.leave", fields: [
+    { path: ["leave", "ordinaryPerYear"], label: "set.r.ordinaryPerYear", kind: "num" }, { path: ["leave", "ordinaryMaxBalance"], label: "set.r.ordinaryMaxBalance", kind: "num" },
+    { path: ["leave", "sickPerYear"], label: "set.r.sickPerYear", kind: "num" }, { path: ["leave", "specialPerYear"], label: "set.r.specialPerYear", kind: "num" },
+    { path: ["leave", "unpaidDeducts"], label: "set.r.unpaidDeducts", kind: "bool" },
+  ] },
+  { title: "set.sec.career", fields: [
+    { path: ["career", "bonusYears"], label: "set.r.bonusYears", kind: "num" }, { path: ["career", "thanksMonths"], label: "set.r.thanksMonths", kind: "num" },
+    { path: ["career", "maxStage"], label: "set.r.maxStage", kind: "num" }, { path: ["career", "retirementAge"], label: "set.r.retirementAge", kind: "num" },
+  ] },
+  { title: "set.sec.alerts", fields: [
+    { path: ["alerts", "promotionDays"], label: "set.r.promotionDays", kind: "num" }, { path: ["alerts", "contractDays"], label: "set.r.contractDays", kind: "num" },
+    { path: ["alerts", "assignmentDays"], label: "set.r.assignmentDays", kind: "num" }, { path: ["alerts", "retirementDays"], label: "set.r.retirementDays", kind: "num" },
+  ] },
+  { title: "set.sec.year", fields: [
+    { path: ["adminYear", "year"], label: "set.r.year", kind: "num" }, { path: ["adminYear", "startMonth"], label: "set.r.startMonth", kind: "num" },
+  ] },
+];
+
+function Rules() {
+  const { t, to } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, loading, setData } = useAsync<any>(() => call("rules.get"), []);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const get = (p: string[]) => p.reduce((o, k) => o?.[k], data);
+  const put = (p: string[], v: any) => {
+    setDirty(true);
+    setData((d: any) => {
+      const n = structuredClone(d);
+      let o = n;
+      for (const k of p.slice(0, -1)) o = o[k];
+      o[p[p.length - 1]] = v;
+      return n;
+    });
+  };
+  const save = async () => {
+    setBusy(true);
+    try { setData(await call("rules.save", { rules: data })); setDirty(false); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
+  };
+  const resetSec = async (sec: string) => {
+    if (!(await confirm({ title: t("set.resetSection"), confirm: t("a.reset") }))) return;
+    try { setData(await call("rules.reset", { section: sec })); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); }
+  };
+  const num = (p: string[], money = false) => (
+    <Input type="number" dir="ltr" className={money ? "w-36" : "w-24"} value={get(p) ?? ""} onChange={(e) => put(p, e.target.value === "" ? 0 : Number(e.target.value))} />
+  );
+  if (loading && !data) return <SkeletonRows />;
+  return (
+    <>
+      <div className="sticky top-0 z-10 -mx-1 flex items-center gap-3 rounded-lg border border-border bg-surface/90 px-4 py-2.5 backdrop-blur">
+        <span className="flex-1 text-[12.5px] text-muted">{t("set.rulesHint")}</span>
+        <Button variant="primary" loading={busy} disabled={!dirty} onClick={save}><Save />{t("a.save")}</Button>
+      </div>
+      <Card>
+        <CardHeader title={t("set.org")} />
+        <div className="grid gap-4 p-5 sm:grid-cols-3">
+          {(["parent", "name", "department"] as const).map((k) => (
+            <Field key={k} label={t(k === "parent" ? "set.orgParent" : k === "name" ? "set.orgName" : "set.orgDept")}>
+              <Input value={data.org?.[k] ?? ""} onChange={(e) => put(["org", k], e.target.value)} />
+            </Field>
+          ))}
+        </div>
+      </Card>
+      {RULE_SECTIONS.map((s) => (
+        <Card key={s.title}>
+          <CardHeader title={t(s.title)} actions={<Button size="sm" variant="ghost" onClick={() => void resetSec(s.fields[0].path[0])}><RotateCcw />{t("set.resetSection")}</Button>} />
+          {s.fields.map((f) => (
+            <Row key={f.path.join(".")} label={t(f.label)}>
+              {f.kind === "bool" ? <Switch checked={!!get(f.path)} onChange={(v) => put(f.path, v)} /> : num(f.path, f.kind === "money")}
+            </Row>
+          ))}
+          {s.title === "set.sec.payroll" && (
+            <div className="border-t border-border p-5">
+              <div className="mb-3 text-[13.5px] font-medium">{t("set.r.certificatePct")}</div>
+              <div className="grid gap-3 sm:grid-cols-4">
+                {Object.keys(data.payroll.certificatePct).map((d) => (
+                  <Field key={d} label={to(d)}>{num(["payroll", "certificatePct", d])}</Field>
+                ))}
+              </div>
+            </div>
+          )}
+          {s.title === "set.sec.career" && (
+            <div className="border-t border-border p-5">
+              <div className="mb-3 text-[13.5px] font-medium">{t("set.r.promotionYears")}</div>
+              <div className="grid grid-cols-5 gap-3">
+                {Object.keys(data.career.promotionYears).sort((a, b) => Number(b) - Number(a)).map((g) => (
+                  <Field key={g} label={t("set.grade", { n: g })}>{num(["career", "promotionYears", g])}</Field>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      ))}
+      <Card>
+        <CardHeader title={t("set.scale")} actions={<Button size="sm" variant="ghost" onClick={() => void resetSec("salaryScale")}><RotateCcw />{t("set.resetSection")}</Button>} />
+        <div className="overflow-x-auto p-4">
+          <table className="text-[12.5px]">
+            <thead><tr><th />{Array.from({ length: 11 }, (_, i) => <th key={i} className="px-1 pb-2 text-center font-semibold text-muted">{i + 1}</th>)}</tr></thead>
+            <tbody>
+              {Object.keys(data.salaryScale).sort((a, b) => Number(a) - Number(b)).map((g) => (
+                <tr key={g}>
+                  <td className="whitespace-nowrap pe-3 font-medium">{t("set.grade", { n: g })}</td>
+                  {data.salaryScale[g].map((v: number, i: number) => (
+                    <td key={i} className="p-0.5">
+                      <input type="number" dir="ltr" value={v} onChange={(e) => put(["salaryScale", g, String(i)], Number(e.target.value))}
+                        className="h-8 w-[88px] rounded border border-border bg-surface px-1.5 text-end tabular focus:border-accent focus:outline-none" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function Templates() {
+  const { t, tf, to } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { schema } = useSession();
+  const { data, loading, reload } = useAsync<any>(() => call("templates.list"), []);
+  const [cur, setCur] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const list: any[] = data?.templates ?? [];
+  useEffect(() => { if (!cur && list.length) setCur(list[0]); }, [list.length]); // eslint-disable-line
+  const docTypes = useMemo(() => schema.documents?.fields.find((f) => f.key === "doc_type")?.options ?? [], [schema]);
+  const save = async () => {
+    setBusy(true);
+    try { const r = await call("templates.save", { template: cur }); setCur(r); void reload(); toast.success(t("c.saved")); } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
+  };
+  const del = async () => {
+    if (!cur?.id || !(await confirm({ title: t("a.delete"), text: cur.name, danger: true, confirm: t("a.delete") }))) return;
+    try { await call("templates.delete", { id: cur.id }); setCur(null); void reload(); } catch (e) { toast.error(errorText(t, e)); }
+  };
+  const insert = (ph: string) => {
+    const el = document.getElementById("tpl-body") as HTMLTextAreaElement | null;
+    const tok = `{{${ph}}}`;
+    const body: string = cur?.body ?? "";
+    const at = el ? el.selectionStart : body.length;
+    setCur({ ...cur, body: body.slice(0, at) + tok + body.slice(el ? el.selectionEnd : at) });
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + tok.length, at + tok.length); });
+  };
+  if (loading && !data) return <SkeletonRows />;
+  return (
+    <Card>
+      <CardHeader title={t("set.templates")} description={t("set.templatesHint")} actions={<Button size="sm" onClick={() => setCur({ name: "", body: "" })}><Plus />{t("set.newTemplate")}</Button>} />
+      <div className="grid md:grid-cols-[220px_1fr]">
+        <ul className="border-b border-border p-2 md:border-b-0 md:border-e">
+          {list.map((x) => (
+            <li key={x.id}><button onClick={() => setCur(x)} className={cn("w-full rounded-md px-3 py-2 text-start text-[13px]", cur?.id === x.id ? "bg-accent-soft font-semibold text-accent-strong" : "hover:bg-surface-2")}>{x.name}</button></li>
+          ))}
+        </ul>
+        {cur ? (
+          <div className="space-y-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("usr.fullName")}><Input value={cur.name ?? ""} onChange={(e) => setCur({ ...cur, name: e.target.value })} /></Field>
+              <Field label={tf("doc_type")}><Select value={cur.doc_type} onChange={(v) => setCur({ ...cur, doc_type: v })} clearable options={docTypes.map((o) => ({ value: o, label: to(o) }))} /></Field>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(data.placeholders as string[]).map((p) => (
+                <button key={p} onClick={() => insert(p)} className="rounded-full border border-border px-2.5 py-0.5 text-[11.5px] text-muted hover:border-accent hover:text-accent">{p === "today" ? t("c.today") : p === "org" ? t("set.org") : tf(p)}</button>
+              ))}
+            </div>
+            <Textarea id="tpl-body" rows={14} value={cur.body ?? ""} onChange={(e) => setCur({ ...cur, body: e.target.value })} className="leading-loose" />
+            <div className="flex gap-2">
+              <Button variant="primary" loading={busy} onClick={save}><Save />{t("a.save")}</Button>
+              {cur.id && <Button variant="danger" onClick={del}><Trash />{t("a.delete")}</Button>}
+            </div>
+          </div>
+        ) : <EmptyState small title={t("c.nothing")} />}
+      </div>
+    </Card>
+  );
+}
+
+function Account() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { user, signOut } = useSession();
+  const [pw, setPw] = useState({ old: "", new: "", confirm: "" });
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const change = async () => {
+    if (pw.new !== pw.confirm) { setErr(t("auth.mismatch")); return; }
+    setBusy(true);
+    try { await call("auth.changePassword", { old: pw.old, new: pw.new }); toast.success(t("auth.pwChanged")); setPw({ old: "", new: "", confirm: "" }); setErr(null); }
+    catch (e) { setErr(errorText(t, e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Card>
+        <CardHeader title={t("set.account")} />
+        <Row label={t("set.signedAs", { name: user?.full_name ?? "" })} hint={user ? `${user.username} · ${t(`usr.role.${user.role}` as Key)}` : undefined}>
+          <Button onClick={() => void signOut()}><LogOut />{t("a.signOut")}</Button>
+        </Row>
+      </Card>
+      <Card>
+        <CardHeader title={t("auth.changePw")} />
+        <form className="grid max-w-md gap-4 p-5" onSubmit={(e) => { e.preventDefault(); void change(); }}>
+          <Field label={t("auth.oldPw")}><Input type="password" dir="ltr" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
+          <Field label={t("auth.newPw")}><Input type="password" dir="ltr" autoComplete="new-password" value={pw.new} onChange={(e) => setPw({ ...pw, new: e.target.value })} /></Field>
+          <Field label={t("auth.confirm")} error={err}><Input type="password" dir="ltr" autoComplete="new-password" invalid={!!err} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          <div><Button type="submit" variant="primary" loading={busy} disabled={!pw.old || !pw.new}><KeyRound />{t("auth.changePw")}</Button></div>
+        </form>
+      </Card>
+    </>
+  );
+}
+
+function About() {
+  const { t } = useI18n();
+  const { data: info } = useAsync<any>(() => api.info(), []);
+  return (
+    <Card className="p-8">
+      <div className="font-kufi text-[28px] font-bold text-accent-strong">UniStaff</div>
+      <div className="mb-1 text-[13px] text-muted">Department Administration System · <span dir="ltr">v{info?.version ?? ""}</span></div>
+      <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed">{t("set.aboutText")}</p>
+      <p className="mt-3 text-[12.5px] text-muted">{t("set.licences")}</p>
+      {info && <p className="mt-6 text-[11.5px] text-muted" dir="ltr">Engine: Python {info.python} · {info.platform}</p>}
+    </Card>
+  );
+}

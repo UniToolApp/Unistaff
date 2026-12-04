@@ -1,0 +1,454 @@
+import { CircleArrowDown, Eye, EyeOff, Moon, Pin, Search, Sun } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { offsetWithin, useFlip, useLongPress } from "../../lib/arrange";
+import { useI18n, type Key } from "../../lib/i18n";
+import { useNav, type NavPosition } from "../../lib/navprefs";
+import { GROUPS, KIND_PAGE, PAGES, type Group, type PageDef } from "../../lib/pages";
+import { navigate } from "../../lib/router";
+import { useSession } from "../../lib/session";
+import { useTheme } from "../../lib/theme";
+import { cn } from "../../lib/utils";
+import { Kbd } from "../ui/input";
+import { WindowControls } from "./window";
+
+interface Item { key: string; page: PageDef | null; href: string; label: string; icon: PageDef["icon"]; group: Group | "pinned"; badge?: number; pinned?: boolean }
+interface NavProps { active: string; badges: Record<string, number>; version: string; update: boolean; onSearch: () => void }
+
+function useGroups(badges: Record<string, number>) {
+  const { prefs, pinned, arranging } = useNav();
+  const { can } = useSession();
+  const { t, tk } = useI18n();
+  return useMemo(() => {
+    const out: { group: Group | "pinned"; items: Item[] }[] = [];
+    for (const g of GROUPS) {
+      const items = prefs.order[g]
+        .map((id) => PAGES.find((p) => p.id === id)!)
+        .filter((p) => p && can(p.perm) && (arranging || !prefs.hidden.includes(p.id)))
+        .map((p) => ({ key: p.id, page: p, href: `#/${p.id}`, label: t(p.label), icon: p.icon, group: g, badge: badges[p.id] }));
+      if (items.length) out.push({ group: g, items });
+    }
+    if (prefs.pinLast && pinned && can(pinned.kind === "employees" ? "hr" : null)) {
+      const page = KIND_PAGE[pinned.kind] ?? pinned.kind;
+      out.push({ group: "pinned", items: [{ key: "pinned", page: null, href: `#/${page}/${pinned.id}`, label: pinned.title || tk(pinned.kind), icon: Pin, group: "pinned", pinned: true }] });
+    }
+    return out;
+  }, [prefs, pinned, can, t, tk, badges, arranging]);
+}
+
+function BadgeCount({ n, corner }: { n?: number; corner?: boolean }) {
+  if (!n) return null;
+  return (
+    <span key={n} className={cn("u-badge-pulse grid h-[18px] min-w-[18px] place-items-center rounded-full bg-warning px-1 text-[10.5px] font-bold tabular leading-none text-black",
+      corner && "absolute -top-1.5 -end-1.5 h-4 min-w-4 text-[9.5px]")}>{n > 99 ? "99+" : n}</span>
+  );
+}
+
+/** Shared item behaviour: link, long-press to arrange, drag to reorder, hide toggle. */
+function useItem(item: Item, isActive: boolean) {
+  const nav = useNav();
+  const lp = useLongPress(() => nav.setArranging(true));
+  const [, force] = useState(0);
+  const props = {
+    href: item.href,
+    "aria-current": isActive ? ("page" as const) : undefined,
+    "data-flip": item.key,
+    draggable: nav.arranging && !item.pinned,
+    onClick: (e: React.MouseEvent) => {
+      if (lp.consumed() || nav.arranging) { e.preventDefault(); return; }
+    },
+    onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/nav", item.key); dragging.key = item.key; dragging.group = item.group; },
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragging.key || dragging.group !== item.group || dragging.key === item.key || item.group === "pinned") return;
+      e.preventDefault();
+      nav.moveItem(item.group as Group, dragging.key, item.key);
+      force((x) => x + 1);
+    },
+    onDragEnd: () => { dragging.key = null; },
+    ...(item.pinned ? {} : lp.handlers),
+  };
+  const hidden = nav.prefs.hidden.includes(item.key);
+  return { props, ring: lp.ring, arranging: nav.arranging, hidden, toggleHidden: () => nav.toggleHidden(item.key), locked: !!item.page?.locked };
+}
+const dragging: { key: string | null; group: string | null } = { key: null, group: null };
+
+function Ring({ refEl }: { refEl: React.MutableRefObject<HTMLElement | null> }) {
+  return (
+    <span ref={(el) => { refEl.current = el; }} aria-hidden className="u-ring-fill pointer-events-none absolute -inset-[3px] rounded-[9px] opacity-0 transition-opacity"
+      style={{ padding: 2, mask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)", maskComposite: "exclude" }} />
+  );
+}
+
+function HideToggle({ hidden, onClick, locked }: { hidden: boolean; onClick: () => void; locked: boolean }) {
+  const { t } = useI18n();
+  if (locked) return null;
+  return (
+    <span role="button" aria-label={t("arrange.hide")} title={t("arrange.hide")} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}
+      className="u-pop absolute -top-2 -start-2 z-10 grid size-[18px] place-items-center rounded-full bg-white text-black shadow [&_svg]:size-3">
+      {hidden ? <EyeOff /> : <Eye />}
+    </span>
+  );
+}
+
+function ThemeToggle({ className }: { className?: string }) {
+  const { dark, set } = useTheme();
+  const { t } = useI18n();
+  return (
+    <button aria-label={t("theme.toggle")} title={t("theme.toggle")} onClick={() => set({ theme: dark ? "light" : "dark" })}
+      className={cn("u-press grid size-9 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong [&_svg]:size-[18px]", className)}>
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+}
+
+function ArrangeDone() {
+  const nav = useNav();
+  const { t } = useI18n();
+  if (!nav.arranging) return null;
+  return (
+    <button onClick={() => nav.setArranging(false)} className="u-pop u-press rounded-md bg-accent-on-dark px-3 py-1 text-[12.5px] font-semibold text-black">{t("arrange.done")}</button>
+  );
+}
+
+// ----------------------------------------------------------------------------- top bar
+function TopItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boolean; iconOnly: boolean; i: number }) {
+  const it = useItem(item, isActive);
+  return (
+    <a {...it.props} title={iconOnly ? item.label : undefined} aria-label={item.label}
+      className={cn("relative z-[1] flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent-on-dark",
+        isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg hover:text-sidebar-strong", it.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), it.hidden && "opacity-40")}>
+      <Ring refEl={it.ring} />
+      <item.icon className={cn("size-4 shrink-0 transition-colors", item.pinned ? "text-[#f1cf7b]" : isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />
+      {!iconOnly && <span className="u-nav-label max-w-[160px] truncate">{item.label}</span>}
+      {!iconOnly ? <BadgeCount n={item.badge} /> : <BadgeCount n={item.badge} corner />}
+      {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
+    </a>
+  );
+}
+
+export function TopBar({ active, badges, version, update, onSearch, mini }: NavProps & { mini: boolean }) {
+  const { t } = useI18n();
+  const groups = useGroups(badges);
+  const navRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const first = useRef(true);
+  const [level, setLevel] = useState(0);
+  const order = groups.map((g) => g.items.map((i) => i.key).join(",")).join("|");
+  useFlip(navRef, null, order);
+
+  useLayoutEffect(() => {
+    const el = navRef.current;
+    if (el && level < 4 && el.scrollWidth > el.clientWidth + 1) setLevel(level + 1);
+  });
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    let last = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - last) < 2) return; last = el.clientWidth; setLevel(0); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { setLevel(0); }, [order, mini]);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const box = navRef.current;
+      const el = box?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!box || !el) return setPill(null);
+      const o = offsetWithin(el, box);
+      setPill({ left: o.x, width: o.w });
+    };
+    place();
+    let tm = 0;
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => { tm = window.setTimeout(() => { first.current = false; }, 120); });
+    const ro = new ResizeObserver(place);
+    if (navRef.current) ro.observe(navRef.current);
+    void document.fonts?.ready.then(place);
+    window.addEventListener("resize", place);
+    return () => { clearTimeout(tm); ro.disconnect(); window.removeEventListener("resize", place); };
+  }, [active, mini, order, level]);
+
+  const iconsOnly = (isActive: boolean, group: string) =>
+    mini || level >= 4 || (level === 3 && !isActive) || (level === 2 && !isActive && (group === "system" || group === "pinned"));
+  const activeKey = (it: Item) => (it.pinned ? false : it.key === active);
+
+  // window buttons on the physical right: first child in RTL, last in LTR
+  const rtl = document.documentElement.dir === "rtl";
+  const controls = <WindowControls height={56} light={document.documentElement.dataset.navtone === "light"} />;
+  return (
+    <header ref={headerRef} data-tauri-drag-region style={{ viewTransitionName: "nav-top", borderBottom: "1px solid var(--sidebar-line)" }}
+      className="chrome relative z-50 flex h-14 shrink-0 select-none items-center gap-3 bg-sidebar text-sidebar-fg">
+      {rtl && controls}
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center gap-3 pe-2 ps-4">
+        <a href="#/dashboard" className="shrink-0 font-kufi text-[18px] font-bold text-sidebar-strong" dir="ltr">UniStaff</a>
+        <div ref={navRef} data-tauri-drag-region className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden px-1 py-1.5">
+          {pill && (
+            <span aria-hidden className="pointer-events-none absolute inset-y-1 rounded-md bg-sidebar-2"
+              style={{ left: pill.left, width: pill.width, transition: first.current ? "none" : "left 320ms var(--ease-out), width 320ms var(--ease-out)" }}>
+              <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-accent-on-dark" />
+            </span>
+          )}
+          {groups.map((g, gi) => (
+            <div key={g.group} className="flex shrink-0 items-center gap-0.5">
+              {gi > 0 && <span className="mx-1.5 h-5 w-px bg-white/10" style={{ background: document.documentElement.dataset.navtone === "light" ? "var(--sidebar-line)" : undefined }} />}
+              {g.items.map((it, i) => <TopItem key={it.key} item={it} i={i} isActive={activeKey(it)} iconOnly={iconsOnly(activeKey(it), g.group)} />)}
+            </div>
+          ))}
+        </div>
+        <ArrangeDone />
+        {update && (
+          <button title={t("upd.icon")} aria-label={t("upd.icon")} onClick={() => navigate("updates")}
+            className="u-pop grid size-9 shrink-0 place-items-center rounded-md text-accent-on-dark hover:bg-white/10"><CircleArrowDown className="size-[18px]" /></button>
+        )}
+        <button title={`${t("sc.search")} (Ctrl+K)`} aria-label={t("sc.search")} onClick={onSearch}
+          className="u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong"><Search className="size-[18px]" /></button>
+        <ThemeToggle />
+        <div className={cn("hidden shrink-0 flex-col text-[11px] leading-tight text-sidebar-muted min-[1536px]:flex", rtl ? "ps-1" : "pe-1")}>
+          <span>{t("app.credit")}</span>
+          <span dir="ltr" style={{ textAlign: "start" }}>UniStaff v{version}</span>
+        </div>
+      </div>
+      {!rtl && controls}
+    </header>
+  );
+}
+
+// ----------------------------------------------------------------------------- side bar
+function SideItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boolean; iconOnly: boolean; i: number }) {
+  const it = useItem(item, isActive);
+  return (
+    <a {...it.props} title={iconOnly ? item.label : undefined} aria-label={item.label}
+      className={cn("relative z-[1] flex items-center gap-3 rounded-md text-[13.5px] transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent-on-dark",
+        iconOnly ? "mx-auto size-10 justify-center" : "h-9 px-3",
+        isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg hover:text-sidebar-strong", it.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), it.hidden && "opacity-40")}>
+      <Ring refEl={it.ring} />
+      {item.pinned ? <Pin className="size-4 shrink-0 text-[#f1cf7b]" /> : <item.icon className={cn("size-[18px] shrink-0", isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />}
+      {!iconOnly && <span className="u-nav-label min-w-0 flex-1 truncate">{item.label}</span>}
+      {!iconOnly && (
+        item.badge ? <BadgeCount n={item.badge} /> :
+          <span className={cn("size-[11px] shrink-0 rounded-full border-2 transition-all duration-300", isActive ? "scale-110 border-accent-on-dark bg-accent-on-dark" : "border-sidebar-muted/50")} />
+      )}
+      {iconOnly && <BadgeCount n={item.badge} corner />}
+      {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
+    </a>
+  );
+}
+
+export function VerticalBar({ active, badges, version, onSearch, position }: NavProps & { position: NavPosition }) {
+  const { t } = useI18n();
+  const nav = useNav();
+  const groups = useGroups(badges);
+  const iconOnly = nav.prefs.size === "icons" || nav.prefs.width < 150;
+  const width = iconOnly ? 68 : nav.prefs.width;
+  const box = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
+  const first = useRef(true);
+  const [dragW, setDragW] = useState<number | null>(null);
+  const order = groups.map((g) => g.items.map((i) => i.key).join(",")).join("|");
+  useFlip(box, null, order);
+  useLayoutEffect(() => {
+    const place = () => {
+      const b = box.current;
+      const el = b?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!b || !el) return setPill(null);
+      const o = offsetWithin(el, b);
+      setPill({ top: o.y, height: o.h });
+    };
+    place();
+    let tm = 0;
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => { tm = window.setTimeout(() => { first.current = false; }, 120); });
+    const ro = new ResizeObserver(place);
+    if (box.current) ro.observe(box.current);
+    return () => { clearTimeout(tm); ro.disconnect(); };
+  }, [active, order, iconOnly, width]);
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+    const x0 = e.clientX / zoom, w0 = width;
+    const rtl = document.documentElement.dir === "rtl";
+    const sign = (position === "start") !== rtl ? 1 : -1; // bar on the left grows to the right
+    const move = (ev: PointerEvent) => setDragW(Math.max(68, Math.min(340, w0 + sign * (ev.clientX / zoom - x0))));
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      const w = Math.max(68, Math.min(340, w0 + sign * (ev.clientX / zoom - x0)));
+      setDragW(null);
+      if (w < 150) nav.set({ size: "icons" }, false);
+      else nav.set({ size: "full", width: Math.max(200, w) }, false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const w = dragW ?? width;
+  const narrow = dragW !== null ? dragW < 150 : iconOnly;
+  return (
+    <aside style={{ width: w, viewTransitionName: `nav-${position}`, borderInlineEnd: position === "start" ? "1px solid var(--sidebar-line)" : undefined,
+      borderInlineStart: position === "end" ? "1px solid var(--sidebar-line)" : undefined }}
+      className={cn("chrome relative z-40 flex h-full shrink-0 flex-col bg-sidebar text-sidebar-fg", dragW === null && "transition-[width] duration-300 ease-[var(--ease-out)]")}>
+      <div className={cn("shrink-0 pb-3 pt-4", narrow ? "px-2 text-center" : "px-4")}>
+        {narrow ? <div className="font-kufi text-[15px] font-bold text-sidebar-strong" dir="ltr">U</div> : (
+          <div className="u-nav-label">
+            <div className="font-kufi text-[19px] font-bold leading-tight text-sidebar-strong" dir="ltr" style={{ textAlign: "start" }}>UniStaff</div>
+            <div className="mt-0.5 truncate text-[11.5px] text-sidebar-muted">{t("app.tagline")}</div>
+          </div>
+        )}
+        <button onClick={onSearch} title={narrow ? t("sc.search") : undefined} aria-label={t("sc.search")}
+          className={cn("u-press mt-3 flex items-center gap-2 rounded-md bg-white/5 text-[12.5px] text-sidebar-muted hover:bg-white/10 hover:text-sidebar-fg",
+            narrow ? "mx-auto size-10 justify-center" : "h-9 w-full px-3")}>
+          <Search className="size-4 shrink-0" />
+          {!narrow && <><span className="flex-1 text-start">{t("a.search")}</span><Kbd className="border-white/10 bg-white/5">Ctrl K</Kbd></>}
+        </button>
+      </div>
+      <div className="on-bar min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
+        <div ref={box} className="relative">
+          {pill && (
+            <span aria-hidden className={cn("pointer-events-none absolute rounded-md bg-sidebar-2", narrow ? "inset-x-1.5" : "inset-x-0")}
+              style={{ top: pill.top, height: pill.height, transition: first.current ? "none" : "top 320ms var(--ease-out), height 320ms var(--ease-out)" }}>
+              <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-accent-on-dark" />
+            </span>
+          )}
+          {groups.map((g) => (
+            <div key={g.group} className="mb-2">
+              {!narrow ? <div className="u-nav-label px-3 pb-1 pt-2 text-[11px] font-semibold text-sidebar-muted">{t(`group.${g.group}` as Key)}</div>
+                : <div className="mx-3 my-2 h-px bg-white/10" />}
+              <div className="flex flex-col gap-0.5">
+                {g.items.map((it, i) => <SideItem key={it.key} item={it} i={i} isActive={!it.pinned && it.key === active} iconOnly={narrow} />)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className={cn("flex shrink-0 items-center gap-1 border-t border-white/10 py-2", narrow ? "flex-col px-1" : "px-3")}>
+        <ThemeToggle />
+        <ArrangeDone />
+        {!narrow && <span className="ms-auto text-[11px] text-sidebar-muted" dir="ltr">v{version}</span>}
+      </div>
+      <div onPointerDown={startResize} aria-hidden className={cn("absolute inset-y-0 z-10 w-1.5 cursor-ew-resize hover:bg-accent/40",
+        position === "start" ? "-end-0.5" : "-start-0.5")} />
+    </aside>
+  );
+}
+
+// ----------------------------------------------------------------------------- dock
+export function Dock({ active, badges, version }: NavProps) {
+  const groups = useGroups(badges);
+  const nav = useNav();
+  const full = nav.prefs.size === "full";
+  const row = useRef<HTMLDivElement>(null);
+  const tiles = useRef<HTMLElement[]>([]);
+  const centers = useRef<number[]>([]);
+  const scale = useRef<number[]>([]);
+  const target = useRef<number[]>([]);
+  const raf = useRef(0);
+  const pointer = useRef<number | null>(null);
+  const items = groups.flatMap((g) => g.items);
+  const MAX = 0.36, RANGE = 140;
+  const measure = () => {
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+    tiles.current = Array.from(row.current?.querySelectorAll<HTMLElement>("[data-tile]") ?? []);
+    centers.current = tiles.current.map((t) => { t.style.transform = ""; t.style.translate = ""; const r = t.getBoundingClientRect(); return (r.left + r.width / 2) / zoom; });
+    scale.current = tiles.current.map(() => 1);
+    target.current = tiles.current.map(() => 1);
+  };
+  useLayoutEffect(() => { measure(); }, [items.length, full]); // eslint-disable-line
+  const frame = () => {
+    let moving = false;
+    const n = tiles.current.length;
+    for (let i = 0; i < n; i++) {
+      const d = pointer.current === null ? Infinity : Math.abs(pointer.current - centers.current[i]);
+      target.current[i] = d < RANGE ? 1 + MAX * (Math.cos((d / RANGE) * Math.PI) + 1) / 2 : 1;
+      scale.current[i] += (target.current[i] - scale.current[i]) * 0.24;
+      if (Math.abs(target.current[i] - scale.current[i]) > 0.002) moving = true;
+    }
+    // neighbours slide apart by their share of the growth × 1.3, spread around the middle
+    const grow = scale.current.map((s) => (s - 1) * 44 * 1.3);
+    const total = grow.reduce((a, b) => a + b, 0);
+    let acc = -total / 2;
+    const rtl = document.documentElement.dir === "rtl";
+    for (let i = 0; i < n; i++) {
+      const shift = acc + grow[i] / 2;
+      acc += grow[i];
+      tiles.current[i].style.transform = `scale(${scale.current[i].toFixed(3)})`;
+      tiles.current[i].style.translate = `${(rtl ? -shift : shift).toFixed(2)}px 0`;
+    }
+    if (moving) raf.current = requestAnimationFrame(frame);
+    else raf.current = 0;
+  };
+  const kick = () => { if (!raf.current && document.documentElement.dataset.motion !== "reduce") raf.current = requestAnimationFrame(frame); };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // reserve the largest growth as side padding so nothing leaves the dock
+  const pad = Math.round(44 * MAX * 1.3 * 1.6);
+  return (
+    <nav style={{ viewTransitionName: "nav-bottom" }} className="chrome pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center">
+      <div className="pointer-events-auto flex items-center gap-3 rounded-[22px] border border-white/10 bg-sidebar px-3 shadow-2xl" style={{ paddingBlock: full ? 10 : 12 }}>
+        <div className="flex flex-col items-start pe-2 text-start" style={{ borderInlineEnd: "1px solid rgb(255 255 255 / .1)" }}>
+          <span className="font-kufi text-[14px] font-bold text-sidebar-strong" dir="ltr">UniStaff</span>
+          <span className="text-[10.5px] text-sidebar-muted" dir="ltr">v{version}</span>
+        </div>
+        <div ref={row} className="flex items-end gap-2" style={{ paddingInline: pad, paddingTop: full ? 14 : 16 }}
+          onPointerMove={(e) => { const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1; pointer.current = e.clientX / zoom; kick(); }}
+          onPointerLeave={() => { pointer.current = null; kick(); }}>
+          {items.map((it) => {
+            const isActive = !it.pinned && it.key === active;
+            return <DockTile key={it.key} item={it} isActive={isActive} full={full} />;
+          })}
+        </div>
+        <ArrangeDone />
+      </div>
+    </nav>
+  );
+}
+
+function DockTile({ item, isActive, full }: { item: Item; isActive: boolean; full: boolean }) {
+  const it = useItem(item, isActive);
+  return (
+    <a {...it.props} title={item.label} aria-label={item.label} className="relative flex w-11 flex-col items-center gap-1 outline-none">
+      <span data-tile className={cn("relative grid size-11 origin-bottom place-items-center rounded-2xl transition-colors duration-200 [&_svg]:size-5",
+        isActive ? "bg-accent text-accent-fg" : "text-sidebar-fg [background:color-mix(in_srgb,var(--sidebar)_86%,#fff)] hover:[background:color-mix(in_srgb,var(--sidebar)_76%,#fff)]",
+        it.arranging && "u-jiggle", it.hidden && "opacity-40")}>
+        <Ring refEl={it.ring} />
+        {item.pinned ? <Pin className="text-[#f1cf7b]" /> : <item.icon />}
+        <BadgeCount n={item.badge} corner />
+        {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
+      </span>
+      {full && <span className="max-w-[68px] truncate text-[10.5px] text-sidebar-fg">{item.label}</span>}
+      <span className={cn("absolute -bottom-2 size-1 rounded-full bg-accent-on-dark transition-opacity duration-300", isActive ? "opacity-100" : "opacity-0")} />
+    </a>
+  );
+}
+
+// ----------------------------------------------------------------------------- auto-hide
+export function AutoHide({ edge, enabled, children }: { edge: NavPosition; enabled: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef(0);
+  if (!enabled) return <>{children}</>;
+  const show = () => { clearTimeout(timer.current); setOpen(true); };
+  const hide = () => { clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(false), 380); };
+  const vertical = edge === "start" || edge === "end";
+  const hidden = vertical ? (edge === "start" ? "u-hide-start" : "u-hide-end") : edge === "top" ? "-translate-y-[110%]" : "translate-y-[130%]";
+  const strip = { top: "inset-x-0 top-8 h-2", bottom: "inset-x-0 bottom-0 h-2", start: "inset-y-0 start-0 w-2 top-8", end: "inset-y-0 end-0 w-2 top-8" }[edge];
+  const line = vertical ? "inset-y-1/3 w-[3px] " + (edge === "start" ? "start-0" : "end-0") : "inset-x-1/3 h-[3px] " + (edge === "top" ? "top-0" : "bottom-0");
+  const place = { top: "inset-x-0 top-8", bottom: "inset-x-0 bottom-0", start: "start-0 top-8 bottom-0", end: "end-0 top-8 bottom-0" }[edge];
+  return (
+    <>
+      <div aria-hidden onPointerEnter={show} className={cn("fixed z-[45]", strip)}>
+        <span className={cn("absolute rounded-full bg-accent/60 transition-opacity duration-300", open ? "opacity-0" : "opacity-100", line)} />
+      </div>
+      <div onPointerEnter={show} onPointerLeave={hide}
+        className={cn("fixed z-50 transition-transform duration-[420ms] ease-[var(--ease-out)]", place, open ? "translate-x-0 translate-y-0 shadow-2xl" : hidden,
+          edge === "bottom" && "pointer-events-none [&>*]:pointer-events-auto")}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+export function Sidebar(props: NavProps) {
+  const nav = useNav();
+  const { position, size } = nav.prefs;
+  const auto = size === "auto";
+  if (nav.focus) return null;
+  if (position === "top") return <AutoHide edge="top" enabled={auto}><TopBar {...props} mini={size === "icons"} /></AutoHide>;
+  if (position === "bottom") return <AutoHide edge="bottom" enabled={auto}><Dock {...props} /></AutoHide>;
+  return <AutoHide edge={position} enabled={auto}><VerticalBar {...props} position={position} /></AutoHide>;
+}
