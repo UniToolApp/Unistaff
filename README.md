@@ -20,6 +20,37 @@
 
 ---
 
+## See it working
+
+<p align="center"><img src="docs/screenshots/demo.gif" width="860" alt="A short tour: dashboard, employees, new employee, employee file, leave limits, payroll"></p>
+
+## What's new in 0.3.0
+
+- **Add employee:** job title, specialization, university, department, division and unit are typed once and offered afterwards. Grade and stage are optional.
+- **Official papers in the employee form:** each paper is scanned or attached as its own named file, and new names are kept for the next employee.
+- **Leave limit and hourly leave:** days over a monthly or yearly limit, and hourly leave, are deducted from the next month's salary.
+- **Advances:** repaid over a number of months or by a fixed installment, with an optional late fine.
+- **Top bar** shows every section's name, and buttons use the app's colour in light and dark mode.
+- **Excel and PDF reports** follow the department's template, and wrapped Arabic lines in PDFs now read in the right order.
+
+Full list: [CHANGELOG.md](CHANGELOG.md).
+
+## How leave reaches the salary
+
+```mermaid
+flowchart LR
+    A[Leave approved] --> B{Type is hourly?}
+    B -- no --> C{Days over the limit?}
+    B -- yes --> D{Hourly count above the free allowance?}
+    C -- yes --> E[Excess days]
+    C -- no --> F[Balance only]
+    D -- yes --> G[Every N hourly = one day, rest carries over]
+    D -- no --> F
+    E --> H[Next month's payroll: deducted at one day's pay or a set amount]
+    G --> H
+    H --> I[Net salary]
+```
+
 ## Screenshots
 
 <p align="center"><img src="docs/screenshots/dashboard.png" width="860" alt="Dashboard"></p>
