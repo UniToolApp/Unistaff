@@ -17,7 +17,11 @@ def block(name: str, d: dict) -> str:
     return f"export const {name}: Record<string, Pair> = {{\n{rows}\n}};"
 
 
-for name, d in (("FIELDS", lab.FIELDS), ("OPTIONS", lab.OPTIONS), ("KINDS", lab.KIND_TITLES)):
+import sys
+sys.path.insert(0, str(root / "engine"))
+from unistaff.services import reports as rep  # noqa: E402
+
+for name, d in (("FIELDS", lab.FIELDS), ("OPTIONS", lab.OPTIONS), ("KINDS", lab.KIND_TITLES), ("EXTRA", rep.EXTRA_LABELS), ("REPORTS", rep.REPORT_TITLES)):
     src, n = re.subn(rf"export const {name}: Record<string, Pair> = \{{.*?\n\}};", lambda m: block(name, d), src, flags=re.S)
     assert n == 1, name
 ts.write_text(src, encoding="utf-8")

@@ -1,4 +1,5 @@
-import { FileSpreadsheet, FileText, Play } from "lucide-react";
+import { ChartColumn, FileSpreadsheet, FileText, Play } from "lucide-react";
+import { Analytics } from "./Analytics";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../components/ui/button";
 import { Card, PageHeader } from "../components/ui/card";
@@ -65,6 +66,7 @@ export default function Reports({ route }: { route: string[] }) {
   const cellVal = (c: string, v: any) => {
     if (v === null || v === undefined || v === "") return "";
     if (MONEY.has(c) || typeof v === "number") return <span className="tabular" dir="ltr">{fmtNum(v)}</span>;
+    if (c === "section" || c === "item" || (c === "value" && typeof v === "string")) return tr(v);
     if (/date$|^date_|^date$/.test(c) && typeof v === "string" && /^\d{4}-\d\d-\d\d/.test(v)) return fmtDate(v, lang);
     return to(v) || String(v);
   };
@@ -73,6 +75,9 @@ export default function Reports({ route }: { route: string[] }) {
       <PageHeader title={t("rep.title")} subtitle={t("rep.sub")} />
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <nav className="space-y-5">
+          <button onClick={() => navigate("reports", "analytics")}
+            className={cn("flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-[13px] font-semibold transition-colors", name === "analytics" ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}>
+            <ChartColumn className="size-4" />{t("an.title")}</button>
           {Object.entries(groups).map(([g, rs]) => (
             <div key={g}>
               <div className="mb-1.5 px-3 text-[11.5px] font-semibold text-muted">{g === "finance" ? t("group.finance") : t("group.affairs")}</div>
@@ -84,7 +89,7 @@ export default function Reports({ route }: { route: string[] }) {
           ))}
         </nav>
         <div className="min-w-0">
-          {!def ? <EmptyState title={t("rep.pick")} /> : (
+          {name === "analytics" ? <Analytics /> : !def ? <EmptyState title={t("rep.pick")} /> : (
             <>
               <div className="mb-4 flex flex-wrap items-end gap-3">
                 {def.params.map(param)}
@@ -111,7 +116,7 @@ export default function Reports({ route }: { route: string[] }) {
                         </tr></thead>
                         <tbody>
                           {res.rows.map((r: any, i: number) => (
-                            <tr key={i} className="border-t border-border hover:bg-surface-2/50">
+                            <tr key={i} className={cn("border-t hover:bg-surface-2/50", name === "monthly_summary" && i > 0 && res.rows[i - 1].section !== r.section ? "border-border-strong" : "border-border")}>
                               <td className="px-3 py-2 text-muted tabular">{i + 1}</td>
                               {res.columns.map((c: string) => <td key={c} className={cn("whitespace-nowrap px-3 py-2", MONEY.has(c) && "text-end")}>{cellVal(c, r[c])}</td>)}
                             </tr>

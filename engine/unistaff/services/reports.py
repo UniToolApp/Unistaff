@@ -196,6 +196,117 @@ def _attendance(ctx, p):
             "subtitle": month}
 
 
+@report("monthly_summary", params=["month"])
+def _monthly(ctx, p):
+    """One page that sums up the month: people, payroll, leave, attendance, documents and career."""
+    import calendar
+    import json
+    month = p.get("month") or date.today().strftime("%Y-%m")
+    y, m = int(month[:4]), int(month[5:7])
+    lo, hi = f"{month}-01", f"{month}-{calendar.monthrange(y, m)[1]:02d}"
+    db = ctx.db
+    rows: list[dict] = []
+    add = lambda sec, item, value: rows.append({"section": sec, "item": item, "value": value})  # noqa: E731
+    if ctx.can("hr"):
+        add("ms_people", "ms_active", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active'"))
+        add("ms_people", "ms_hired", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND hire_date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_people", "ms_left", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status<>'active' AND updated_at BETWEEN ? AND ?",
+                                           (lo, hi + "T23:59")))
+        add("ms_people", "ms_evening", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active' AND shift IN ('evening','both')"))
+        lv = db.one("SELECT COUNT(*) n, COALESCE(SUM(days),0) d FROM leaves WHERE deleted_at IS NULL AND status='approved' AND start_date BETWEEN ? AND ?",
+                    (lo, hi))
+        add("ms_leave", "ms_leaves", lv["n"])
+        add("ms_leave", "ms_leave_days", lv["d"])
+        add("ms_leave", "ms_leave_pending", db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='pending'"))
+        at = db.one("SELECT SUM(CASE WHEN kind='absence' THEN COALESCE(days,1) ELSE 0 END) ab, SUM(CASE WHEN kind='late' THEN 1 ELSE 0 END) lt, "
+                    "SUM(CASE WHEN kind='late' THEN COALESCE(minutes,0) ELSE 0 END) lm FROM attendance WHERE deleted_at IS NULL AND date BETWEEN ? AND ?",
+                    (lo, hi))
+        add("ms_attendance", "absence_days", at["ab"] or 0)
+        add("ms_attendance", "late_times", at["lt"] or 0)
+        add("ms_attendance", "late_minutes", at["lm"] or 0)
+        for d in ("incoming", "outgoing", "internal"):
+            add("ms_documents", d, db.val("SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL AND direction=? AND doc_date BETWEEN ? AND ?", (d, lo, hi)))
+        add("ms_documents", "incomplete", db.val("SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL AND status='incomplete'"))
+        for k in ("bonus", "promotion"):
+            add("ms_career", k, db.val("SELECT COUNT(*) FROM promotions WHERE deleted_at IS NULL AND kind=? AND date BETWEEN ? AND ?", (k, lo, hi)))
+        add("ms_career", "thanks", db.val("SELECT COUNT(*) FROM recognition WHERE deleted_at IS NULL AND kind IN ('thanks','appreciation','praise') "
+                                          "AND date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_career", "penalty", db.val("SELECT COUNT(*) FROM recognition WHERE deleted_at IS NULL AND kind IN ('notice','warning','penalty') "
+                                           "AND date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_career", "ms_assign_new", db.val("SELECT COUNT(*) FROM assignments WHERE deleted_at IS NULL AND start_date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_career", "ms_assign_end", db.val("SELECT COUNT(*) FROM assignments WHERE deleted_at IS NULL AND end_date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_work", "ms_tasks_done", db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status='done' AND updated_at BETWEEN ? AND ?",
+                                               (lo, hi + "T23:59")))
+        add("ms_work", "ms_tasks_open", db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress')"))
+    if ctx.can("finance"):
+        run = db.one("SELECT id, status, totals FROM payroll_runs WHERE month=?", (month,))
+        t = json.loads(run["totals"] or "{}") if run else {}
+        add("ms_payroll", "ms_payroll_state", ("approved" if run["status"] == "approved" else "draft_run") if run else "ms_none")
+        add("ms_payroll", "gross", t.get("gross", 0))
+        add("ms_payroll", "deductions", t.get("deductions", 0))
+        add("ms_payroll", "net", t.get("net", 0))
+        for sh in ("morning", "evening"):
+            add("ms_payroll", f"ms_net_{sh}", (t.get("byShift") or {}).get(sh, {}).get("net", 0))
+        add("ms_payroll", "ms_adv_issued", db.val("SELECT COALESCE(SUM(amount),0) FROM advances WHERE deleted_at IS NULL AND date BETWEEN ? AND ?", (lo, hi)))
+        add("ms_payroll", "ms_adv_paid", db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE deleted_at IS NULL AND month=?", (month,)))
+    return {"columns": ["section", "item", "value"], "rows": rows, "subtitle": month}
+
+
+@rpc("reports.analytics", unlocked=True)
+def analytics(ctx: Ctx, year: int | None = None) -> dict:
+    """Series for the analytics charts."""
+    db = ctx.db
+    t = date.today()
+    year = int(year or t.year)
+    months = [f"{year}-{m:02d}" for m in range(1, 13)]
+    out: dict = {"year": year, "months": months}
+    if ctx.can("hr"):
+        lv = {r["m"]: r for r in db.q("SELECT substr(start_date,1,7) m, COUNT(*) n, COALESCE(SUM(days),0) d FROM leaves WHERE deleted_at IS NULL "
+                                      "AND status='approved' AND substr(start_date,1,4)=? GROUP BY m", (str(year),))}
+        out["leaves"] = [{"month": m, "requests": (lv.get(m) or {}).get("n", 0), "days": (lv.get(m) or {}).get("d", 0)} for m in months]
+        at = {r["m"]: r for r in db.q("SELECT substr(date,1,7) m, SUM(CASE WHEN kind='absence' THEN COALESCE(days,1) ELSE 0 END) absence, "
+                                      "SUM(CASE WHEN kind='late' THEN 1 ELSE 0 END) late FROM attendance WHERE deleted_at IS NULL "
+                                      "AND substr(date,1,4)=? GROUP BY m", (str(year),))}
+        out["attendance"] = [{"month": m, "absence": (at.get(m) or {}).get("absence") or 0, "late": (at.get(m) or {}).get("late") or 0} for m in months]
+        rc = {r["m"]: r for r in db.q("SELECT substr(date,1,7) m, SUM(CASE WHEN kind IN ('thanks','appreciation','praise') THEN 1 ELSE 0 END) good, "
+                                      "SUM(CASE WHEN kind IN ('notice','warning','penalty') THEN 1 ELSE 0 END) bad FROM recognition "
+                                      "WHERE deleted_at IS NULL AND substr(date,1,4)=? GROUP BY m", (str(year),))}
+        out["recognition"] = [{"month": m, "thanks": (rc.get(m) or {}).get("good") or 0, "penalties": (rc.get(m) or {}).get("bad") or 0} for m in months]
+        emps = db.q("SELECT birth_date, hire_date, degree, gender FROM employees WHERE deleted_at IS NULL AND status='active'")
+
+        def bucket(vals, edges):
+            res = [{"k": f"{a}–{b - 1}" if b < 99 else f"{a}+", "n": 0} for a, b in zip(edges, edges[1:] + [99])]
+            for v in vals:
+                for i, (a, b) in enumerate(zip(edges, edges[1:] + [99])):
+                    if a <= v < b:
+                        res[i]["n"] += 1
+                        break
+            return res
+
+        def years(d):
+            try:
+                x = date.fromisoformat(str(d)[:10])
+                return t.year - x.year - ((t.month, t.day) < (x.month, x.day))
+            except ValueError:
+                return None
+        ages = [a for a in (years(e["birth_date"]) for e in emps if e["birth_date"]) if a is not None]
+        svc = [a for a in (years(e["hire_date"]) for e in emps if e["hire_date"]) if a is not None]
+        out["age"] = bucket(ages, [20, 30, 40, 50, 60])
+        out["service"] = bucket(svc, [0, 5, 10, 20, 30])
+        out["hires"] = [{"year": r["y"], "n": r["n"]} for r in db.q(
+            "SELECT substr(hire_date,1,4) y, COUNT(*) n FROM employees WHERE deleted_at IS NULL AND hire_date IS NOT NULL GROUP BY y ORDER BY y DESC LIMIT 12")][::-1]
+        out["gender"] = db.q("SELECT gender k, COUNT(*) n FROM employees WHERE deleted_at IS NULL AND status='active' AND gender IS NOT NULL GROUP BY gender")
+        out["degree"] = db.q("SELECT degree k, COUNT(*) n FROM employees WHERE deleted_at IS NULL AND status='active' GROUP BY degree ORDER BY n DESC")
+    if ctx.can("finance"):
+        pay = {}
+        for r in db.q("SELECT r.month m, l.shift s, COALESCE(SUM(l.net),0) net FROM payroll_lines l JOIN payroll_runs r ON r.id=l.run_id "
+                      "WHERE substr(r.month,1,4)=? GROUP BY r.month, l.shift", (str(year),)):
+            pay.setdefault(r["m"], {})[r["s"]] = r["net"]
+        out["payroll"] = [{"month": m, "morning": (pay.get(m) or {}).get("morning", 0), "evening": (pay.get(m) or {}).get("evening", 0),
+                           "has": m in pay} for m in months]
+    return out
+
+
 @report("training", params=["date_from", "date_to", "kind"])
 def _training(ctx, p):
     w, a = (" AND kind=?", [p["kind"]]) if p.get("kind") else ("", [])
@@ -210,6 +321,19 @@ EXTRA_LABELS = {
     "late_minutes": ("دقائق التأخير", "Late minutes"), "retirement": ("التوقيفات التقاعدية", "Retirement"), "tax": ("الضريبة", "Tax"),
     "unpaid_leave": ("إجازة بدون راتب", "Unpaid leave"), "absence": ("غياب", "Absence"), "late": ("تأخير", "Late"),
     "advance": ("قسط سلفة", "Advance installment"), "salary_cut": ("قطع راتب", "Salary cut"), "deduction": ("استقطاع", "Deduction"),
+    "section": ("القسم", "Section"), "item": ("البند", "Item"), "value": ("القيمة", "Value"),
+    "ms_people": ("الموظفون", "People"), "ms_active": ("الموظفون المستمرون", "Active employees"), "ms_hired": ("المعيّنون هذا الشهر", "Hired this month"),
+    "ms_left": ("تركوا الخدمة هذا الشهر", "Left this month"), "ms_evening": ("بدوام مسائي", "On the evening shift"),
+    "ms_leave": ("الإجازات", "Leave"), "ms_leaves": ("الإجازات الموافق عليها", "Approved leave"), "ms_leave_days": ("أيام الإجازات", "Leave days"),
+    "ms_leave_pending": ("طلبات بانتظار الموافقة", "Requests waiting"), "ms_attendance": ("الدوام", "Attendance"),
+    "ms_documents": ("الكتب والأوامر", "Documents"), "incoming": ("وارد", "Incoming"), "outgoing": ("صادر", "Outgoing"), "internal": ("داخلي", "Internal"),
+    "incomplete": ("غير مكتملة (الكل)", "Incomplete (all)"), "ms_career": ("المسار الوظيفي", "Career"), "bonus": ("علاوات", "Yearly bonuses"),
+    "promotion": ("ترفيعات", "Promotions"), "thanks": ("شكر وتقدير", "Thanks"), "penalty": ("تنبيه وإنذار وعقوبة", "Penalties"),
+    "ms_assign_new": ("تكليفات جديدة", "New assignments"), "ms_assign_end": ("تكليفات انتهت", "Assignments ended"), "ms_work": ("المهام", "Tasks"),
+    "ms_tasks_done": ("مهام أُنجزت", "Tasks done"), "ms_tasks_open": ("مهام مفتوحة", "Open tasks"), "ms_payroll": ("الرواتب", "Payroll"),
+    "ms_payroll_state": ("حالة الكشف", "Payroll status"), "approved": ("معتمد", "Approved"), "draft_run": ("مسودة", "Draft"), "ms_none": ("لم يُعدّ", "Not prepared"),
+    "gross": ("إجمالي الرواتب", "Gross"), "net": ("صافي الرواتب", "Net"), "ms_net_morning": ("صافي الدوام الصباحي", "Morning net"),
+    "ms_net_evening": ("صافي الدوام المسائي", "Evening net"), "ms_adv_issued": ("سلف صُرفت", "Advances issued"), "ms_adv_paid": ("أقساط استُقطعت", "Installments repaid"),
 }
 
 REPORT_TITLES = {
@@ -220,7 +344,7 @@ REPORT_TITLES = {
     "penalties": ("سجل العقوبات", "Penalties"), "promotions": ("سجل الترقيات والعلاوات", "Promotions and bonuses"),
     "assignments": ("التكليفات", "Assignments"), "transfers": ("النقل والتنسيب", "Transfers"),
     "attendance_monthly": ("تقرير الغياب الشهري", "Monthly attendance"), "training": ("الدورات والإيفادات", "Training and missions"),
-    "employee_file": ("الملف الوظيفي", "Employee file"),
+    "employee_file": ("الملف الوظيفي", "Employee file"), "monthly_summary": ("الملخص الشهري", "Monthly summary"),
 }
 
 
@@ -233,6 +357,8 @@ def label(key: str, lang: str) -> str:
 def fmt(key: str, v: Any, lang: str) -> Any:
     if v is None:
         return ""
+    if key in ("section", "item") or (key == "value" and isinstance(v, str)):
+        return EXTRA_LABELS.get(v, (v, v))[0 if lang == "ar" else 1]
     if key in SELECT_KEYS or key == "deduction_code":
         if key == "deduction_code" and v in EXTRA_LABELS:
             return EXTRA_LABELS[v][0 if lang == "ar" else 1]

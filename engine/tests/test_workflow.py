@@ -354,3 +354,15 @@ def test_optional_pin_lock(tmp_path):
     assert d2.handle({"id": 1, "method": "auth.status", "params": {}})["result"]["locked"] is True
     assert call("lock.clear", current="0000")["error"]["code"] == "wrong_pin"
     assert call("lock.clear", current="2468")["result"]["enabled"] is False
+
+
+def test_monthly_summary_and_analytics(demo, tmp_path):
+    c = demo
+    from datetime import date
+    m = date.today().strftime("%Y-%m")
+    r = c("reports.run", name="monthly_summary", params={"month": m})
+    items = {x["item"]: x["value"] for x in r["rows"]}
+    assert items["ms_active"] > 0 and "net" in items and "absence_days" in items
+    assert c.wait(c("reports.export", name="monthly_summary", params={"month": m}, format="pdf", lang="ar", path=str(tmp_path / "s.pdf")))["status"] == "done"
+    a = c("reports.analytics")
+    assert len(a["months"]) == 12 and len(a["payroll"]) == 12 and sum(x["n"] for x in a["age"]) > 0
