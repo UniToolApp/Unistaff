@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, FileSignature, FolderOpen, Moon, Pencil, Plus, Printer, Sun, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cell } from "../components/records/fields";
+import { SalaryEditor } from "../components/records/SalaryEditor";
 import { KindView } from "../components/records/KindView";
 import { Attachments, NEW_KEYS, RecordForm, visible } from "../components/records/RecordForm";
 import { Badge, toneOf } from "../components/ui/badge";
@@ -108,6 +109,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
   const [edit, setEdit] = useState(false);
   const [addKind, setAddKind] = useState<string | null>(null);
   const [tpl, setTpl] = useState(false);
+  const [sal, setSal] = useState(false);
   useEffect(() => {
     if (!p) return;
     onName(p.employee.full_name);
@@ -183,7 +185,8 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
               </div>
             </Card>
             {p.salary && (
-              <Card><CardHeader title={t("emp.file.salary")} description={fmtMonth(new Date().toISOString().slice(0, 7), lang)} />
+              <Card><CardHeader title={t("emp.file.salary")} description={fmtMonth(new Date().toISOString().slice(0, 7), lang)}
+                actions={can("finance", "write") && <Button size="sm" variant="ghost" onClick={() => setSal(true)}><Pencil />{t("sal.edit")}</Button>} />
                 <div className="space-y-3 p-5">
                   {p.salary.map((ln: any) => (
                     <div key={ln.shift} className="rounded-lg bg-surface-2 p-3">
@@ -223,6 +226,16 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
         )}
         {tab === "finance" && p.payrollHistory && (
           <div className="grid gap-4 xl:grid-cols-2">
+            {can("finance", "write") && (
+              <Card className="flex flex-wrap items-center gap-4 p-4 xl:col-span-2">
+                {(p.salary ?? []).map((ln: any) => (
+                  <div key={ln.shift} className="min-w-40"><div className="text-[12px] text-muted">{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")} · {tf("net")}</div>
+                    <div className="tabular text-[20px] font-bold" dir="ltr" style={{ textAlign: "start" }}>{fmtNum(ln.net)}</div></div>
+                ))}
+                <span className="flex-1" />
+                <Button variant="primary" onClick={() => setSal(true)}><Pencil />{t("sal.edit")}</Button>
+              </Card>
+            )}
             <Card><CardHeader title={t("emp.file.payHistory")} />
               <div className="max-h-96 overflow-y-auto">
                 <table className="w-full text-[13px]"><thead className="sticky top-0 bg-surface-2 text-[12px] text-muted"><tr>
@@ -251,6 +264,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
       {addKind && schema[addKind] && <RecordForm kind={schema[addKind]} open initial={addKind === "tasks" || addKind === "documents" ? { employee_id: id } : { employee_id: id }}
         onClose={() => setAddKind(null)} onSaved={() => { setAddKind(null); reload(); }} />}
       <TemplateDialog open={tpl} onClose={() => setTpl(false)} employeeId={id} />
+      <SalaryEditor employeeId={sal ? id : null} onClose={() => setSal(false)} onSaved={() => { setSal(false); reload(); }} />
     </>
   );
 }

@@ -242,3 +242,31 @@ def test_single_local_user_needs_no_sign_in(tmp_path):
     assert log["rows"][0]["username"] == "owner"
     # the owner account has no usable password
     assert "error" in d.handle({"id": 4, "method": "auth.login", "params": {"username": "owner", "password": ""}})
+
+
+def test_rule_toggles_custom_rules_and_hours(c):
+    e = emp(c)
+    c("rules.save", rules={"payroll": {"workMinutesPerDay": 480}})
+    assert c("rules.get")["payroll"]["workHoursPerDay"] == 8  # older minutes setting carried over as hours
+    c("rules.save", rules={"payroll": {
+        "enabled": {"marital": False, "retirement": False},
+        "customRules": [{"id": "r1", "name": "خطورة", "type": "allowance", "mode": "pct", "value": 10, "degrees": ["bachelor"],
+                         "shift": "both", "enabled": True},
+                        {"id": "r2", "name": "نقابة", "type": "deduction", "mode": "fixed", "value": 5000, "degrees": [],
+                         "shift": "morning", "enabled": True},
+                        {"id": "r3", "name": "معطلة", "type": "allowance", "mode": "fixed", "value": 999, "degrees": [],
+                         "shift": "both", "enabled": False}]}})
+    c("payroll.generate", month="2026-01")
+    ln = c("payroll.get", month="2026-01")["lines"][0]
+    codes = {(d["code"], d.get("name")) for d in ln["detail"]}
+    assert ("marital", None) not in codes and ("retirement", None) not in codes
+    assert ("rule", "خطورة") in codes and ("rule", "نقابة") in codes and ("rule", "معطلة") not in codes
+    assert next(d for d in ln["detail"] if d.get("name") == "خطورة")["amount"] == round(e["nominal_salary"] * 0.1)
+    assert c.err("rules.save", rules={"payroll": {"customRules": [{"name": "", "type": "allowance", "mode": "fixed"}]}})["code"] == "invalid"
+    # evening shift for any degree when allowed
+    c("rules.save", rules={"payroll": {"eveningAnyDegree": True}})
+    m = emp(c, full_name="سارة", degree="master", shift="both", evening_salary=150000)
+    assert m["shift"] == "both"
+    # salary scale off: nominal salary is not filled from the scale
+    c("rules.save", rules={"payroll": {"enabled": {"salaryScale": False}}})
+    assert emp(c, full_name="حسن")["nominal_salary"] is None

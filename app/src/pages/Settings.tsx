@@ -259,14 +259,17 @@ function Data() {
   );
 }
 
-type RuleField = { path: string[]; label: Key; kind: "num" | "bool" | "money" };
+type RuleField = { path: string[]; label: Key; kind: "num" | "bool" | "money"; toggle?: string };
 const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
   { title: "set.sec.payroll", fields: [
-    { path: ["payroll", "maritalAllowance"], label: "set.r.maritalAllowance", kind: "money" }, { path: ["payroll", "childAllowance"], label: "set.r.childAllowance", kind: "money" },
-    { path: ["payroll", "maxChildren"], label: "set.r.maxChildren", kind: "num" }, { path: ["payroll", "retirementPct"], label: "set.r.retirementPct", kind: "num" },
-    { path: ["payroll", "taxPct"], label: "set.r.taxPct", kind: "num" }, { path: ["payroll", "eveningPct"], label: "set.r.eveningPct", kind: "num" },
+    { path: ["payroll", "maritalAllowance"], label: "set.r.maritalAllowance", kind: "money", toggle: "marital" },
+    { path: ["payroll", "childAllowance"], label: "set.r.childAllowance", kind: "money", toggle: "children" },
+    { path: ["payroll", "maxChildren"], label: "set.r.maxChildren", kind: "num", toggle: "children" },
+    { path: ["payroll", "retirementPct"], label: "set.r.retirementPct", kind: "num", toggle: "retirement" },
+    { path: ["payroll", "taxPct"], label: "set.r.taxPct", kind: "num", toggle: "tax" },
+    { path: ["payroll", "eveningAnyDegree"], label: "set.r.eveningAnyDegree", kind: "bool" }, { path: ["payroll", "eveningPct"], label: "set.r.eveningPct", kind: "num" },
     { path: ["payroll", "eveningAllowances"], label: "set.r.eveningAllowances", kind: "bool" }, { path: ["payroll", "eveningRetirement"], label: "set.r.eveningRetirement", kind: "bool" },
-    { path: ["payroll", "workMinutesPerDay"], label: "set.r.workMinutesPerDay", kind: "num" }, { path: ["payroll", "dayBase"], label: "set.r.dayBase", kind: "num" },
+    { path: ["payroll", "workHoursPerDay"], label: "set.r.workHoursPerDay", kind: "num" }, { path: ["payroll", "dayBase"], label: "set.r.dayBase", kind: "num" },
     { path: ["payroll", "deductApprovedAbsence"], label: "set.r.deductApprovedAbsence", kind: "bool" }, { path: ["payroll", "deductLate"], label: "set.r.deductLate", kind: "bool" },
   ] },
   { title: "set.sec.leave", fields: [
@@ -314,7 +317,19 @@ function Rules() {
     try { setData(await call("rules.reset", { section: sec })); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); }
   };
   const num = (p: string[], money = false) => (
-    <Input type="number" dir="ltr" className={money ? "w-36" : "w-24"} value={get(p) ?? ""} onChange={(e) => put(p, e.target.value === "" ? 0 : Number(e.target.value))} />
+    <Input type="number" step="any" min={0} dir="ltr" className={money ? "w-36" : "w-24"} value={get(p) ?? ""} onChange={(e) => put(p, e.target.value === "" ? 0 : Number(e.target.value))} />
+  );
+  const on = (k: string) => data?.payroll?.enabled?.[k] !== false;
+  const onSwitch = (k: string) => (
+    <span className="flex items-center gap-2 text-[12px] text-muted" title={t("set.ruleActive")}>
+      <Switch checked={on(k)} onChange={(v) => put(["payroll", "enabled", k], v)} />
+    </span>
+  );
+  const gated = (k: string | undefined, node: ReactNode) => !k ? node : (
+    <div className="flex items-center gap-3">
+      <div className={cn("transition-opacity", !on(k) && "pointer-events-none opacity-40")}>{node}</div>
+      {onSwitch(k)}
+    </div>
   );
   if (loading && !data) return <SkeletonRows />;
   return (
@@ -338,13 +353,13 @@ function Rules() {
           <CardHeader title={t(s.title)} actions={<Button size="sm" variant="ghost" onClick={() => void resetSec(s.fields[0].path[0])}><RotateCcw />{t("set.resetSection")}</Button>} />
           {s.fields.map((f) => (
             <Row key={f.path.join(".")} label={t(f.label)}>
-              {f.kind === "bool" ? <Switch checked={!!get(f.path)} onChange={(v) => put(f.path, v)} /> : num(f.path, f.kind === "money")}
+              {f.kind === "bool" ? <Switch checked={!!get(f.path)} onChange={(v) => put(f.path, v)} /> : gated(f.toggle, num(f.path, f.kind === "money"))}
             </Row>
           ))}
           {s.title === "set.sec.payroll" && (
             <div className="border-t border-border p-5">
-              <div className="mb-3 text-[13.5px] font-medium">{t("set.r.certificatePct")}</div>
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="mb-3 flex items-center gap-3 text-[13.5px] font-medium"><span className="flex-1">{t("set.r.certificatePct")}</span>{onSwitch("certificate")}</div>
+              <div className={cn("grid gap-3 sm:grid-cols-4", !on("certificate") && "pointer-events-none opacity-40")}>
                 {Object.keys(data.payroll.certificatePct).map((d) => (
                   <Field key={d} label={to(d)}>{num(["payroll", "certificatePct", d])}</Field>
                 ))}
@@ -363,9 +378,11 @@ function Rules() {
           )}
         </Card>
       ))}
+      <CustomRules rules={data.payroll.customRules ?? []} onChange={(v) => put(["payroll", "customRules"], v)} />
       <Card>
-        <CardHeader title={t("set.scale")} actions={<Button size="sm" variant="ghost" onClick={() => void resetSec("salaryScale")}><RotateCcw />{t("set.resetSection")}</Button>} />
-        <div className="overflow-x-auto p-4">
+        <CardHeader title={t("set.scale")} description={t("set.scaleHint")}
+          actions={<>{onSwitch("salaryScale")}<Button size="sm" variant="ghost" onClick={() => void resetSec("salaryScale")}><RotateCcw />{t("set.resetSection")}</Button></>} />
+        <div className={cn("overflow-x-auto p-4", !on("salaryScale") && "pointer-events-none opacity-40")}>
           <table className="text-[12.5px]">
             <thead><tr><th />{Array.from({ length: 11 }, (_, i) => <th key={i} className="px-1 pb-2 text-center font-semibold text-muted">{i + 1}</th>)}</tr></thead>
             <tbody>
@@ -385,6 +402,49 @@ function Rules() {
         </div>
       </Card>
     </>
+  );
+}
+
+type CustomRule = { id: string; name: string; type: "allowance" | "deduction"; mode: "fixed" | "pct"; value: number; degrees: string[]; shift: string; enabled: boolean };
+const DEGREES = ["primary", "intermediate", "secondary", "diploma", "bachelor", "higher_diploma", "master", "phd"];
+
+function CustomRules({ rules, onChange }: { rules: CustomRule[]; onChange: (v: CustomRule[]) => void }) {
+  const { t, to } = useI18n();
+  const upd = (i: number, patch: Partial<CustomRule>) => onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const add = () => onChange([...rules, { id: Math.random().toString(36).slice(2, 10), name: "", type: "allowance", mode: "fixed", value: 0, degrees: [], shift: "both", enabled: true }]);
+  return (
+    <Card>
+      <CardHeader title={t("set.customRules")} description={t("set.customRulesHint")} actions={<Button size="sm" onClick={add}><Plus />{t("set.addRule")}</Button>} />
+      {!rules.length ? <div className="px-5 py-6 text-center text-[13px] text-muted">{t("set.noCustomRules")}</div> : (
+        <ul className="divide-y divide-border">
+          {rules.map((r, i) => (
+            <li key={r.id} className={cn("grid items-end gap-3 px-5 py-3.5 sm:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))_auto]", !r.enabled && "opacity-60")}>
+              <Field label={t("set.ruleName")}><Input value={r.name} onChange={(e) => upd(i, { name: e.target.value })} /></Field>
+              <Field label={t("set.ruleType")}>
+                <Select value={r.type} onChange={(v) => upd(i, { type: (v ?? "allowance") as CustomRule["type"] })} options={[{ value: "allowance", label: to("allowance") }, { value: "deduction", label: to("deduction") }]} />
+              </Field>
+              <Field label={t("set.ruleValue")}>
+                <div className="flex gap-1.5">
+                  <Input type="number" step="any" min={0} dir="ltr" className="min-w-0 flex-1" value={r.value} onChange={(e) => upd(i, { value: Number(e.target.value) || 0 })} />
+                  <Segmented size="sm" value={r.mode} onChange={(v) => upd(i, { mode: v as CustomRule["mode"] })} options={[{ value: "fixed", label: "IQD" }, { value: "pct", label: "%" }]} />
+                </div>
+              </Field>
+              <Field label={t("set.ruleDegrees")}>
+                <Select value={r.degrees[0] ?? ""} onChange={(v) => upd(i, { degrees: v ? [v] : [] })}
+                  options={[{ value: "", label: t("set.allDegrees") }, ...DEGREES.map((d) => ({ value: d, label: to(d) }))]} />
+              </Field>
+              <Field label={t("set.ruleShift")}>
+                <Select value={r.shift} onChange={(v) => upd(i, { shift: v ?? "both" })} options={["both", "morning", "evening"].map((v) => ({ value: v, label: to(v) }))} />
+              </Field>
+              <div className="flex h-9 items-center gap-2">
+                <Switch checked={r.enabled} onChange={(v) => upd(i, { enabled: v })} />
+                <Button size="icon" variant="ghost" aria-label={t("a.delete")} onClick={() => onChange(rules.filter((_, j) => j !== i))}><Trash /></Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

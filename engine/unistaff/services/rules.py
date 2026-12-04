@@ -28,7 +28,14 @@ DEFAULTS: dict = {
         "eveningPct": 50,           # evening salary as % of nominal when no amount is set (bachelor only)
         "eveningAllowances": False,  # do allowances also apply to the evening line?
         "eveningRetirement": False,  # retirement deduction on the evening line?
-        "workMinutesPerDay": 420,
+        "workHoursPerDay": 7,
+        "eveningAnyDegree": False,   # allow the evening shift for every degree, not only bachelor's
+        # built-in rules that can be switched off
+        "enabled": {"salaryScale": True, "certificate": True, "marital": True, "children": True,
+                    "retirement": True, "tax": True, "absence": True, "late": True, "unpaidLeave": True},
+        # extra rules the administrator adds: {id, name, type: allowance|deduction, mode: fixed|pct,
+        #   value, degrees: [] (all), shift: morning|evening|both, enabled}
+        "customRules": [],
         "deductApprovedAbsence": True,
         "deductLate": True,
         "dayBase": 30,
@@ -65,7 +72,17 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def get_rules(ctx: Ctx) -> dict:
-    return _merge(DEFAULTS, ctx.db.get_meta("rules", {}))
+    stored = ctx.db.get_meta("rules", {})
+    pr = (stored or {}).get("payroll") or {}
+    if "workMinutesPerDay" in pr and "workHoursPerDay" not in pr:  # older data stored minutes
+        pr["workHoursPerDay"] = round(float(pr.get("workMinutesPerDay") or 420) / 60, 2)
+    out = _merge(DEFAULTS, stored)
+    out["payroll"].pop("workMinutesPerDay", None)
+    return out
+
+
+def rule_on(rules: dict, key: str) -> bool:
+    return bool((rules.get("payroll", {}).get("enabled") or {}).get(key, True))
 
 
 def scale_salary(rules: dict, grade: int | None, stage: int | None) -> float | None:
@@ -93,6 +110,16 @@ def rules_save(ctx: Ctx, rules: dict) -> dict:
     for g, row in (rules.get("salaryScale") or {}).items():
         if not isinstance(row, list) or not all(isinstance(x, (int, float)) and x >= 0 for x in row):
             raise ServiceError("invalid", f"Salary scale for grade {g} is invalid", {"field": f"salaryScale.{g}"})
+    for i, r in enumerate((rules.get("payroll") or {}).get("customRules") or []):
+        if not isinstance(r, dict) or not str(r.get("name") or "").strip():
+            raise ServiceError("invalid", "Each custom rule needs a name", {"field": f"customRules.{i}.name"})
+        if r.get("type") not in ("allowance", "deduction") or r.get("mode") not in ("fixed", "pct"):
+            raise ServiceError("invalid", "Custom rule type is invalid", {"field": f"customRules.{i}"})
+        try:
+            if float(r.get("value") or 0) < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ServiceError("invalid", "Custom rule value is invalid", {"field": f"customRules.{i}.value"}) from None
     before = get_rules(ctx)
     ctx.db.set_meta("rules", _merge(ctx.db.get_meta("rules", {}), rules))
     after = get_rules(ctx)

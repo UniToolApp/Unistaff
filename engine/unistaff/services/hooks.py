@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..db import now
 from ..rpc.server import Ctx, ServiceError
 from .records import leave_days, parse_date
-from .rules import get_rules, scale_salary
+from .rules import get_rules, rule_on, scale_salary
 
 
 def before_save(ctx: Ctx, kind: str, data: dict, old: dict | None, force: bool, warnings: list[dict]) -> None:
@@ -21,7 +21,8 @@ def after_save(ctx: Ctx, kind: str, new: dict, old: dict | None, apply: bool) ->
 
 # ------------------------------------------------------------------ employees
 def _before_employees(ctx, data, old, force, warnings):
-    if data.get("degree") != "bachelor":
+    rules = get_rules(ctx)
+    if data.get("degree") != "bachelor" and not rules["payroll"].get("eveningAnyDegree"):
         data["shift"] = "morning"
     if data.get("shift") not in ("evening", "both"):
         data["evening_salary"] = None
@@ -29,8 +30,8 @@ def _before_employees(ctx, data, old, force, warnings):
         raise ServiceError("invalid", "Grade must be 1–10", {"field": "grade"})
     if data.get("stage") is not None and not 1 <= int(data["stage"]) <= 11:
         raise ServiceError("invalid", "Stage must be 1–11", {"field": "stage"})
-    if data.get("nominal_salary") is None:
-        data["nominal_salary"] = scale_salary(get_rules(ctx), data.get("grade"), data.get("stage"))
+    if data.get("nominal_salary") is None and rule_on(rules, "salaryScale"):
+        data["nominal_salary"] = scale_salary(rules, data.get("grade"), data.get("stage"))
     if data.get("emp_no"):
         dup = ctx.db.one("SELECT id, full_name FROM employees WHERE emp_no=? AND id<>? AND deleted_at IS NULL",
                          (data["emp_no"], (old or {}).get("id") or 0))
@@ -100,7 +101,7 @@ def _before_promotions(ctx, data, old, force, warnings):
         else:
             data["to_grade"] = data.get("to_grade") or max((emp["grade"] or 10) - 1, 1)
             data["to_stage"] = data.get("to_stage") or 1
-    if data.get("new_salary") is None:
+    if data.get("new_salary") is None and rule_on(rules, "salaryScale"):
         data["new_salary"] = scale_salary(rules, data.get("to_grade"), data.get("to_stage"))
 
 

@@ -14,7 +14,7 @@ from ..db import now
 from ..rpc.server import Ctx, ServiceError, rpc
 from .audit import audit
 from .records import MONTH_RE, parse_date
-from .rules import get_rules
+from .rules import get_rules, rule_on
 
 
 def _month_bounds(month: str) -> tuple[date, date]:
@@ -32,8 +32,13 @@ def _overlap_days(a: str, b: str, lo: date, hi: date) -> int:
     return max(0, (e - s).days + 1)
 
 
-def shifts_of(emp: dict) -> list[str]:
-    if emp.get("degree") == "bachelor" and emp.get("shift") in ("evening", "both"):
+def evening_allowed(rules: dict, emp: dict) -> bool:
+    return emp.get("degree") == "bachelor" or bool(rules["payroll"].get("eveningAnyDegree"))
+
+
+def shifts_of(emp: dict, rules: dict | None = None) -> list[str]:
+    ok = evening_allowed(rules, emp) if rules else emp.get("degree") == "bachelor"
+    if ok and emp.get("shift") in ("evening", "both"):
         return ["morning", "evening"] if emp["shift"] == "both" else ["evening"]
     return ["morning"]
 
@@ -42,11 +47,11 @@ def _applies(item_shift: str | None, line_shift: str) -> bool:
     return (item_shift or "morning") in (line_shift, "both")
 
 
-def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None) -> list[dict]:
+def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None, items: list[dict] | None = None) -> list[dict]:
     rules = rules or get_rules(ctx)
     pr = rules["payroll"]
     lo, hi = _month_bounds(month)
-    items = ctx.db.q("SELECT * FROM payroll_items WHERE employee_id=? AND deleted_at IS NULL AND (recurring=1 OR month=?)",
+    items = items if items is not None else ctx.db.q("SELECT * FROM payroll_items WHERE employee_id=? AND deleted_at IS NULL AND (recurring=1 OR month=?)",
                      (emp["id"], month))
     leaves = ctx.db.q("SELECT * FROM leaves WHERE employee_id=? AND leave_type='unpaid' AND status='approved' AND deleted_at IS NULL "
                       "AND start_date<=? AND end_date>=?", (emp["id"], hi.isoformat(), lo.isoformat()))
@@ -54,7 +59,9 @@ def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None)
                    (emp["id"], lo.isoformat(), hi.isoformat()))
     lines = []
     base = float(emp.get("nominal_salary") or 0)
-    for shift in shifts_of(emp):
+    on = lambda k: rule_on(rules, k)  # noqa: E731
+    shifts = shifts_of(emp, rules)
+    for shift in shifts:
         detail: list[dict] = []
         if shift == "morning":
             nominal = base
@@ -67,18 +74,38 @@ def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None)
         allowances = 0.0
         if with_allow:
             pct = float(pr["certificatePct"].get(emp.get("degree") or "", 0))
-            if pct:
+            if pct and on("certificate"):
                 a = round(nominal * pct / 100)
                 detail.append({"type": "allowance", "code": "certificate", "amount": a, "pct": pct})
                 allowances += a
-            if emp.get("marital_status") == "married" and pr["maritalAllowance"]:
+            if on("marital") and emp.get("marital_status") == "married" and pr["maritalAllowance"]:
                 detail.append({"type": "allowance", "code": "marital", "amount": pr["maritalAllowance"]})
                 allowances += pr["maritalAllowance"]
             kids = min(int(emp.get("children_count") or 0), int(pr["maxChildren"]))
-            if kids and pr["childAllowance"]:
+            if kids and pr["childAllowance"] and on("children"):
                 a = kids * pr["childAllowance"]
                 detail.append({"type": "allowance", "code": "children", "amount": a, "count": kids})
                 allowances += a
+        custom_ded: list[dict] = []
+        for r in pr.get("customRules") or []:
+            if not r.get("enabled", True) or not _applies(r.get("shift") or "both", shift):
+                continue
+            if r.get("degrees") and emp.get("degree") not in r["degrees"]:
+                continue
+            if r["type"] == "allowance" and not with_allow:
+                continue
+            val = float(r.get("value") or 0)
+            amt = round(nominal * val / 100) if r.get("mode") == "pct" else val
+            if not amt:
+                continue
+            row = {"type": r["type"], "code": "rule", "name": r.get("name"), "amount": amt, "rule_id": r.get("id")}
+            if r.get("mode") == "pct":
+                row["pct"] = val
+            if r["type"] == "allowance":
+                allowances += amt
+                detail.append(row)
+            else:
+                custom_ded.append(row)
         rewards = 0.0
         manual_ded: list[dict] = []
         for it in items:
@@ -98,36 +125,36 @@ def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None)
         gross = nominal + allowances + rewards
         daily = (nominal + allowances) / float(pr["dayBase"] or 30)
         deductions = 0.0
-        if with_retire and pr["retirementPct"]:
+        if with_retire and pr["retirementPct"] and on("retirement"):
             a = round(nominal * pr["retirementPct"] / 100)
             detail.append({"type": "deduction", "code": "retirement", "amount": a, "pct": pr["retirementPct"]})
             deductions += a
-        if pr["taxPct"]:
+        if pr["taxPct"] and on("tax"):
             a = round(gross * pr["taxPct"] / 100)
             detail.append({"type": "deduction", "code": "tax", "amount": a, "pct": pr["taxPct"]})
             deductions += a
-        if rules["leave"]["unpaidDeducts"]:
+        if rules["leave"]["unpaidDeducts"] and on("unpaidLeave"):
             days = sum(_overlap_days(l["start_date"], l["end_date"], lo, hi) for l in leaves if _applies(l["shift"] or "both", shift))
             if days:
                 a = round(daily * days)
                 detail.append({"type": "deduction", "code": "unpaid_leave", "amount": a, "days": days})
                 deductions += a
-        if pr["deductApprovedAbsence"]:
+        if pr["deductApprovedAbsence"] and on("absence"):
             days = sum(int(x["days"] or 1) for x in att if x["kind"] in ("absence", "interruption") and _applies(x["shift"] or "both", shift))
             if days:
                 a = round(daily * days)
                 detail.append({"type": "deduction", "code": "absence", "amount": a, "days": days})
                 deductions += a
-        if pr["deductLate"]:
+        if pr["deductLate"] and on("late"):
             mins = sum(int(x["minutes"] or 0) for x in att if x["kind"] == "late" and _applies(x["shift"] or "both", shift))
             if mins:
-                a = round(daily * mins / float(pr["workMinutesPerDay"] or 420))
+                a = round(daily * mins / (float(pr.get("workHoursPerDay") or 7) * 60))
                 detail.append({"type": "deduction", "code": "late", "amount": a, "minutes": mins})
                 deductions += a
-        for d in manual_ded:
+        for d in custom_ded + manual_ded:
             detail.append(d)
             deductions += d["amount"]
-        if shift == shifts_of(emp)[0]:
+        if shift == shifts[0]:
             for adv in ctx.db.q("SELECT * FROM advances WHERE employee_id=? AND deleted_at IS NULL AND COALESCE(start_month,'')<=?",
                                 (emp["id"], month)):
                 paid = ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
@@ -154,6 +181,21 @@ def _totals(ctx: Ctx, run_id: int) -> dict:
     by = {s["shift"]: s for s in ctx.db.q("SELECT shift, COUNT(*) n, COALESCE(SUM(net),0) net, COALESCE(SUM(gross),0) gross "
                                           "FROM payroll_lines WHERE run_id=? GROUP BY shift", (run_id,))}
     return {**r, "byShift": by}
+
+
+@rpc("payroll.preview", perm=("finance", "read"), unlocked=True)
+def preview(ctx: Ctx, employee_id: int, month: str, patch: dict | None = None, items: list | None = None) -> list[dict]:
+    """Salary lines for one employee with unsaved changes applied (nothing is stored)."""
+    emp = ctx.db.one("SELECT * FROM employees WHERE id=? AND deleted_at IS NULL", (employee_id,))
+    if not emp:
+        raise ServiceError("not_found", "Employee not found")
+    emp = {**emp, **{k: v for k, v in (patch or {}).items() if k in emp}}
+    its = None
+    if items is not None:
+        its = [{"id": it.get("id"), "item_type": it.get("item_type") or "allowance", "name": it.get("name") or "",
+                "amount": float(it.get("amount") or 0), "percent": float(it.get("percent") or 0), "shift": it.get("shift") or "morning"}
+               for it in items if it.get("recurring", True) or it.get("month") == month]
+    return compute_employee(ctx, emp, month, None, its)
 
 
 @rpc("payroll.generate", perm=("finance", "write"))
@@ -254,14 +296,6 @@ def delete(ctx: Ctx, month: str) -> bool:
         ctx.db.ex("DELETE FROM payroll_runs WHERE id=?", (run["id"],))
         audit(ctx, "delete", "payroll", run["id"], month)
     return True
-
-
-@rpc("payroll.preview", perm=("finance", "read"), unlocked=True)
-def preview(ctx: Ctx, employee_id: int, month: str) -> list[dict]:
-    emp = ctx.db.one("SELECT * FROM employees WHERE id=?", (employee_id,))
-    if not emp:
-        raise ServiceError("not_found", "Employee not found")
-    return compute_employee(ctx, emp, month)
 
 
 @rpc("payroll.compare", perm=("finance", "read"), unlocked=True)

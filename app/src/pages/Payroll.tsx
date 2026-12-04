@@ -1,7 +1,9 @@
-import { Calculator, FileSpreadsheet, FileText, Lock, LockOpen, Moon, Sun, Trash } from "lucide-react";
+import { Calculator, FileSpreadsheet, FileText, IdCard, ListTree, Lock, LockOpen, Moon, Pencil, Sun, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmployeeLink } from "../components/records/fields";
 import { KindView } from "../components/records/KindView";
+import { SalaryEditor } from "../components/records/SalaryEditor";
+import { useMenu } from "../components/ui/menu";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader, PageHeader, Stat } from "../components/ui/card";
@@ -52,6 +54,8 @@ function Sheet() {
   const { data, loading, setData } = useAsync<any>(() => call("payroll.get", { month, shift, q }), [month, shift, q]);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<any>(null);
+  const [editEmp, setEditEmp] = useState<number | null>(null);
+  const openMenu = useMenu();
   const run = data?.run;
   const approved = run?.status === "approved";
   const writable = can("finance", "write");
@@ -109,11 +113,22 @@ function Sheet() {
             <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data.lines.length })}</span>
           </div>
           <Card className="overflow-hidden">
-            <DataTable cols={cols} rows={data.lines} onOpen={setOpen} maxHeight="calc(100vh - 360px)" />
+            <DataTable cols={cols} rows={data.lines} maxHeight="calc(100vh - 360px)"
+              onOpen={(r) => (writable ? setEditEmp(r.employee_id) : setOpen(r))}
+              onMenu={(r, e) => { e.preventDefault(); openMenu(e, [
+                ...(writable ? [{ label: t("sal.edit"), icon: Pencil, shortcut: "Enter", run: () => setEditEmp(r.employee_id) }] : []),
+                { label: t("pay.breakdown"), icon: ListTree, run: () => setOpen(r) },
+                { label: t("sal.openFile"), icon: IdCard, run: () => navigate("employees", r.employee_id) },
+              ]); }} />
           </Card>
         </>
       )}
       <Breakdown line={open} month={month} onClose={() => setOpen(null)} />
+      <SalaryEditor employeeId={editEmp} month={month} onClose={() => setEditEmp(null)} onSaved={async () => {
+        setEditEmp(null);
+        if (run && !approved) { try { setData(await call("payroll.generate", { month })); toast.info(t("sal.recalculated")); } catch (e) { toast.error(errorText(t, e)); } }
+        else if (approved) toast.info(t("sal.approvedNote"));
+      }} />
     </>
   );
 }
