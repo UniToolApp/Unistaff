@@ -23,7 +23,7 @@ export const NEW_KEYS: Partial<Record<string, Key>> = {
 const EMP_SECTIONS: { title: Key; keys: string[] }[] = [
   { title: "emp.sec.personal", keys: ["full_name", "emp_no", "mother_name", "gender", "birth_date", "birth_place", "national_id", "marital_status", "children_count", "phone", "email", "address"] },
   { title: "emp.sec.degree", keys: ["degree", "specialization", "university", "graduation_year"] },
-  { title: "emp.sec.job", keys: ["job_title", "grade", "stage", "hire_date", "start_date", "department", "division", "unit", "employment_type", "status"] },
+  { title: "emp.sec.job", keys: ["job_title", "grade", "stage", "hire_date", "start_date", "department", "division", "unit", "employment_type", "status", "fingerprint_id"] },
   { title: "emp.sec.salary", keys: ["shift", "nominal_salary", "evening_salary"] },
   { title: "emp.sec.dates", keys: ["last_bonus_date", "last_promotion_date", "contract_end", "retirement_date", "notes"] },
 ];

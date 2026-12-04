@@ -134,10 +134,65 @@ def _read_table(path: str | None, data: str | None, name: str) -> list[list]:
         wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
         ws = wb.worksheets[0]
         return [list(r) for r in ws.iter_rows(values_only=True)]
-    if suffix in (".csv", ".txt"):
-        text = raw.decode("utf-8-sig", "replace")
-        return [row for row in csv.reader(io.StringIO(text))]
-    raise ServiceError("unsupported_file", "Use an .xlsx or .csv file", {"name": name})
+    if suffix == ".xls" and raw[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":  # real (old) Excel file
+        import xlrd
+        book = xlrd.open_workbook(file_contents=raw)
+        sh = book.sheet_by_index(0)
+        out = []
+        for i in range(sh.nrows):
+            row = []
+            for c in sh.row(i):
+                if c.ctype == xlrd.XL_CELL_DATE:
+                    row.append(xlrd.xldate.xldate_as_datetime(c.value, book.datemode))
+                elif c.ctype == xlrd.XL_CELL_NUMBER and float(c.value).is_integer():
+                    row.append(int(c.value))
+                else:
+                    row.append(c.value)
+            out.append(row)
+        return out
+    if suffix in (".csv", ".txt", ".xls", ".tsv", ".dat"):
+        text = None
+        for enc in ("utf-8-sig", "utf-16", "cp1256"):
+            try:
+                text = raw.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        text = text if text is not None else raw.decode("utf-8", "replace")
+        if "<table" in text.lower():  # some devices save an HTML table with an .xls name
+            return _html_table(text)
+        first = text.splitlines()[0] if text else ""
+        dialect = "excel-tab" if "\t" in first else "excel"
+        return [row for row in csv.reader(io.StringIO(text), dialect=dialect)]
+    raise ServiceError("unsupported_file", "Use an Excel (.xlsx, .xls) or .csv file", {"name": name})
+
+
+def _html_table(text: str) -> list[list]:
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.rows: list[list] = []
+            self.cell: list[str] | None = None
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "tr":
+                self.rows.append([])
+            elif tag in ("td", "th"):
+                self.cell = []
+
+        def handle_endtag(self, tag):
+            if tag in ("td", "th") and self.cell is not None and self.rows:
+                self.rows[-1].append("".join(self.cell).strip())
+                self.cell = None
+
+        def handle_data(self, d):
+            if self.cell is not None:
+                self.cell.append(d)
+    p = P()
+    p.feed(text)
+    return [r for r in p.rows if r]
 
 
 @rpc("employees.importPreview", perm=("hr", "write"))

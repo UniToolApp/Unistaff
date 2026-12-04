@@ -300,3 +300,38 @@ def test_scan_papers_and_photo(c, monkeypatch):
     assert c.wait(c("reports.export", name="employee_file", params={"employee_id": e["id"]}, format="pdf", lang="ar"))["status"] == "done"
     c("employees.removePhoto", id=e["id"])
     assert c("employees.profile", id=e["id"])["photo"] is None
+
+
+def test_fingerprint_excel_import(c, tmp_path):
+    from openpyxl import Workbook
+    a = emp(c, full_name="أحمد", fingerprint_id="7")
+    b = emp(c, full_name="بسمة", emp_no="1002")
+    z = emp(c, full_name="زيد", fingerprint_id="9")  # never punched: absent every day
+    c("rules.save", rules={"attendance": {"morningStart": "08:00", "graceMinutes": 10, "absentAfterMinutes": 120, "weekend": [4, 5]}})
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["تقرير الحضور"])  # a title row above the header
+    ws.append(["AC-No.", "Name", "Date", "Time"])
+    for row in [("007", "Ahmed", "2026-11-01", "07:55"), ("007", "Ahmed", "2026-11-01", "14:02"),  # Sunday: on time
+                ("007", "Ahmed", "2026-11-02", "08:40"),                                          # Monday: 40 min late
+                ("1002", "Basma", "2026-11-01", "11:30"),                                         # 210 min: counts as absence
+                ("1002", "Basma", "2026-11-02", "08:05"),
+                ("55", "Unknown", "2026-11-02", "08:00")]:
+        ws.append(row)
+    p = tmp_path / "fp.xlsx"
+    wb.save(p)
+    r = c("attendance.fpPreview", path=str(p), name="fp.xlsx")
+    assert r["days"] == ["2026-11-01", "2026-11-02"] and r["unmatched"][0]["fp_id"] == "55"
+    st = {(x["employee_id"], x["date"]): x for x in r["rows"]}
+    assert st[(a["id"], "2026-11-01")]["status"] == "present" and st[(a["id"], "2026-11-01")]["check_out"] == "14:02"
+    assert st[(a["id"], "2026-11-02")]["status"] == "late" and st[(a["id"], "2026-11-02")]["late_minutes"] == 40
+    assert st[(b["id"], "2026-11-01")]["status"] == "absent"
+    assert st[(z["id"], "2026-11-02")]["status"] == "absent"
+    assert r["summary"]["2026-11-02"] == {"present": 1, "late": 1, "absent": 1, "leave": 0}
+    out = c("attendance.fpImport", rows=r["rows"], approved=True)
+    assert out == {"added": 4, "skipped": 0}
+    assert c("attendance.fpImport", rows=r["rows"])["skipped"] == 4
+    late = c("records.list", kind="attendance", filters={"kind": "late"})["rows"][0]
+    assert late["minutes"] == 40 and late["check_in"] == "08:40"
+    c("attendance.fpLink", employee_id=b["id"], fingerprint_id="55")
+    assert c.err("attendance.fpLink", employee_id=a["id"], fingerprint_id="55")["code"] == "duplicate"

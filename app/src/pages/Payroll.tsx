@@ -138,7 +138,7 @@ function Breakdown({ line, month, onClose }: { line: any; month: string; onClose
   if (!line) return null;
   const label = (d: any) => {
     const base = t(`pay.code.${d.code}` as Key);
-    const extra = d.name ? ` — ${d.name}` : d.pct ? ` (${d.pct}%)` : d.days ? ` (${t("lv.days", { n: d.days })})` : d.minutes ? ` (${d.minutes} ${t("c.minutes")})` : d.count ? ` (${d.count})` : "";
+    const extra = d.name ? ` — ${d.name}` : d.pct ? ` (${d.pct}%)` : d.days ? ` (${t("lv.days", { n: d.days })})` : d.minutes ? ` (${t("c.minutes", { n: d.minutes })})` : d.count ? ` (${d.count})` : "";
     return base + extra;
   };
   const group = (type: string) => line.detail.filter((d: any) => d.type === type);

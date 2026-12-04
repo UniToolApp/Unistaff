@@ -259,7 +259,7 @@ function Data() {
   );
 }
 
-type RuleField = { path: string[]; label: Key; kind: "num" | "bool" | "money"; toggle?: string };
+type RuleField = { path: string[]; label: Key; kind: "num" | "bool" | "money" | "time" | "weekend"; toggle?: string };
 const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
   { title: "set.sec.payroll", fields: [
     { path: ["payroll", "maritalAllowance"], label: "set.r.maritalAllowance", kind: "money", toggle: "marital" },
@@ -276,6 +276,11 @@ const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
     { path: ["leave", "ordinaryPerYear"], label: "set.r.ordinaryPerYear", kind: "num" }, { path: ["leave", "ordinaryMaxBalance"], label: "set.r.ordinaryMaxBalance", kind: "num" },
     { path: ["leave", "sickPerYear"], label: "set.r.sickPerYear", kind: "num" }, { path: ["leave", "specialPerYear"], label: "set.r.specialPerYear", kind: "num" },
     { path: ["leave", "unpaidDeducts"], label: "set.r.unpaidDeducts", kind: "bool" },
+  ] },
+  { title: "set.sec.attendance", fields: [
+    { path: ["attendance", "morningStart"], label: "set.r.morningStart", kind: "time" }, { path: ["attendance", "eveningStart"], label: "set.r.eveningStart", kind: "time" },
+    { path: ["attendance", "graceMinutes"], label: "set.r.graceMinutes", kind: "num" }, { path: ["attendance", "absentAfterMinutes"], label: "set.r.absentAfterMinutes", kind: "num" },
+    { path: ["attendance", "weekend"], label: "set.r.weekend", kind: "weekend" }, { path: ["attendance", "noPunchIsAbsent"], label: "set.r.noPunchIsAbsent", kind: "bool" },
   ] },
   { title: "set.sec.career", fields: [
     { path: ["career", "bonusYears"], label: "set.r.bonusYears", kind: "num" }, { path: ["career", "thanksMonths"], label: "set.r.thanksMonths", kind: "num" },
@@ -353,7 +358,10 @@ function Rules() {
           <CardHeader title={t(s.title)} actions={<Button size="sm" variant="ghost" onClick={() => void resetSec(s.fields[0].path[0])}><RotateCcw />{t("set.resetSection")}</Button>} />
           {s.fields.map((f) => (
             <Row key={f.path.join(".")} label={t(f.label)}>
-              {f.kind === "bool" ? <Switch checked={!!get(f.path)} onChange={(v) => put(f.path, v)} /> : gated(f.toggle, num(f.path, f.kind === "money"))}
+              {f.kind === "bool" ? <Switch checked={!!get(f.path)} onChange={(v) => put(f.path, v)} />
+                : f.kind === "time" ? <Input type="time" dir="ltr" className="w-32" value={get(f.path) ?? ""} onChange={(e) => put(f.path, e.target.value)} />
+                : f.kind === "weekend" ? <Weekend value={get(f.path) ?? []} onChange={(v) => put(f.path, v)} />
+                : gated(f.toggle, num(f.path, f.kind === "money"))}
             </Row>
           ))}
           {s.title === "set.sec.payroll" && (
@@ -402,6 +410,24 @@ function Rules() {
         </div>
       </Card>
     </>
+  );
+}
+
+function Weekend({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const { lang } = useI18n();
+  // Python weekday numbers (0 = Monday); shown Saturday first
+  const order = [5, 6, 0, 1, 2, 3, 4];
+  const name = (d: number) => new Date(2024, 0, 1 + d).toLocaleDateString(lang === "ar" ? "ar-IQ" : "en-GB", { weekday: "short" });
+  return (
+    <div className="flex flex-wrap gap-1">
+      {order.map((d) => {
+        const on = value.includes(d);
+        return (
+          <button key={d} onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d].sort())}
+            className={cn("u-press h-8 rounded-md border px-2.5 text-[12.5px]", on ? "border-primary bg-primary text-primary-fg" : "border-border text-muted hover:bg-surface-2")}>{name(d)}</button>
+        );
+      })}
+    </div>
   );
 }
 

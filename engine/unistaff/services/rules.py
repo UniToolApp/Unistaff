@@ -55,6 +55,14 @@ DEFAULTS: dict = {
         "maxStage": 11,
         "retirementAge": 63,
     },
+    "attendance": {
+        "morningStart": "08:00",     # official start of the morning shift
+        "eveningStart": "14:30",     # official start of the evening shift
+        "graceMinutes": 10,          # arriving within this many minutes is on time
+        "absentAfterMinutes": 120,   # arriving later than this counts as a day's absence
+        "weekend": [4, 5],           # Python weekday numbers: 4 = Friday, 5 = Saturday
+        "noPunchIsAbsent": True,     # a work day with no punch is an absence
+    },
     "alerts": {"promotionDays": 30, "contractDays": 30, "assignmentDays": 30, "retirementDays": 180},
     "adminYear": {"startMonth": 1, "year": date.today().year},
     "org": {"name": "", "department": "", "parent": ""},
