@@ -257,8 +257,6 @@ def import_commit(ctx: Ctx, rows: list[dict], skip_duplicates: bool = True) -> d
 
 @rpc("employees.departments", unlocked=True)
 def departments(ctx: Ctx) -> dict:
-    def vals(col: str) -> list[str]:
-        return [r["v"] for r in ctx.db.q(f"SELECT DISTINCT {col} v FROM employees WHERE deleted_at IS NULL AND {col} IS NOT NULL "
-                                         f"AND {col}<>'' ORDER BY {col}")]
-    return {"department": vals("department"), "division": vals("division"), "unit": vals("unit"),
-            "job_title": vals("job_title"), "specialization": vals("specialization"), "university": vals("university")}
+    """Saved choices for the text fields of the forms (see services/lists.py)."""
+    from .lists import lists_get
+    return lists_get(ctx)

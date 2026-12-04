@@ -153,7 +153,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
             {e.emp_no && <><span>·</span><span dir="ltr">#{e.emp_no}</span></>}
             <Badge tone={toneOf(e.status)} dot>{to(e.status)}</Badge>
             {e.degree === "bachelor" && <Badge tone={e.shift === "morning" ? "neutral" : "warning"}>{e.shift === "evening" ? <Moon className="size-3" /> : <Sun className="size-3" />}{to(e.shift)}</Badge>}
-            <Badge>{t("set.grade", { n: e.grade })} / {e.stage}</Badge>
+            {e.grade != null && <Badge>{t("set.grade", { n: e.grade })}{e.stage != null ? ` / ${e.stage}` : ""}</Badge>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

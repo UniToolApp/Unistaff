@@ -47,6 +47,19 @@ DEFAULTS: dict = {
         "specialPerYear": 10,
         "unpaidDeducts": True,
         "countFridays": True,
+        # leave limit: days beyond it are deducted from the NEXT month's salary
+        "limitEnabled": False,
+        "limitPeriod": "month",       # month | year
+        "limitDays": 3,               # allowed days in the period
+        "limitTypes": ["ordinary"],   # leave types counted against the limit
+        "excessMode": "daily",        # daily: one day's salary per extra day | fixed: excessAmount per extra day
+        "excessAmount": 0,
+        # hourly leave (زمنية), also deducted from the next month's salary
+        "hourlyEnabled": True,        # deduct hourly leave at all
+        "hourlyMode": "days",         # days: every hourlyPerDay hourly leaves = one day's absence | amount: hourlyAmount each
+        "hourlyPerDay": 3,
+        "hourlyAmount": 0,
+        "hourlyFree": 0,              # hourly leaves a month that are not deducted
     },
     "career": {
         "bonusYears": 1,
@@ -128,6 +141,15 @@ def rules_save(ctx: Ctx, rules: dict) -> dict:
                 raise ValueError
         except (TypeError, ValueError):
             raise ServiceError("invalid", "Custom rule value is invalid", {"field": f"customRules.{i}.value"}) from None
+    lv = rules.get("leave") or {}
+    if "limitPeriod" in lv and lv["limitPeriod"] not in ("month", "year"):
+        raise ServiceError("invalid", "Unknown period", {"field": "leave.limitPeriod"})
+    if "excessMode" in lv and lv["excessMode"] not in ("daily", "fixed"):
+        raise ServiceError("invalid", "Unknown mode", {"field": "leave.excessMode"})
+    if "hourlyMode" in lv and lv["hourlyMode"] not in ("days", "amount"):
+        raise ServiceError("invalid", "Unknown mode", {"field": "leave.hourlyMode"})
+    if "hourlyPerDay" in lv and not (isinstance(lv["hourlyPerDay"], (int, float)) and lv["hourlyPerDay"] >= 1):
+        raise ServiceError("invalid", "At least one hourly leave per day", {"field": "leave.hourlyPerDay"})
     before = get_rules(ctx)
     ctx.db.set_meta("rules", _merge(ctx.db.get_meta("rules", {}), rules))
     after = get_rules(ctx)

@@ -59,7 +59,8 @@ def career_for(ctx: Ctx, emp: dict, rules: dict | None = None, today: date | Non
     start = parse_date(emp.get("start_date")) or parse_date(emp.get("hire_date"))
     out: dict = {"service": service_length(start, today)}
     alert = int(rules["alerts"]["promotionDays"])
-    perm = emp.get("employment_type") in (None, "permanent")
+    # bonuses and promotions only follow employees with a grade (the grade is optional)
+    perm = emp.get("employment_type") in (None, "permanent") and emp.get("grade") is not None
     # bonus
     last_bonus = parse_date(emp.get("last_bonus_date")) or start
     if perm and last_bonus and (emp.get("stage") or 1) < c["maxStage"]:

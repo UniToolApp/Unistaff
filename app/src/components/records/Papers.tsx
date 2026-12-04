@@ -12,6 +12,7 @@ import { useConfirm } from "../ui/dialog";
 import { useMenu } from "../ui/menu";
 import { EmptyState, SkeletonRows } from "../ui/misc";
 import { useToast } from "../ui/toast";
+import { useSuggestions } from "./fields";
 import { Attachments, RecordForm } from "./RecordForm";
 
 /** The papers most files are expected to hold; shown as a checklist. */
@@ -25,6 +26,7 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
   const confirm = useConfirm();
   const openMenu = useMenu();
   const writable = can("hr", "write");
+  const lists = useSuggestions();
   const { data, loading, reload } = useAsync(() => api.list("personal_docs", { employee_id: employeeId, sort: "paper_type", desc: false, limit: 200 }), [employeeId]);
   const [form, setForm] = useState<any>(null);
   const rows = data?.rows ?? [];
@@ -39,7 +41,7 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-2 p-3.5">
         <span className="me-1 text-[12.5px] text-muted">{t("pap.checklist")}</span>
-        {ESSENTIAL.map((k) => (
+        {[...ESSENTIAL, ...(lists.paper_type ?? [])].map((k) => (
           <button key={k} disabled={have.has(k) || !writable} onClick={() => setForm({ employee_id: employeeId, paper_type: k })}
             className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px]",
               have.has(k) ? "border-transparent bg-success-soft text-success" : "border-dashed border-border-strong text-muted hover:border-accent hover:text-accent")}>

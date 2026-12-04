@@ -26,7 +26,7 @@ DOC_TYPES = [
 DOC_STATUS = ["complete", "incomplete"]
 
 ASSIGN_ROLES = ["division_head", "unit_head", "rapporteur", "lab_head", "committee", "other_role"]
-LEAVE_TYPES = ["ordinary", "sick", "unpaid", "special", "study", "maternity"]
+LEAVE_TYPES = ["ordinary", "hourly", "sick", "unpaid", "special", "study", "maternity"]
 LEAVE_STATUS = ["pending", "approved", "rejected"]
 ATT_KINDS = ["absence", "late", "interruption", "start_work", "release_work"]
 REC_KINDS = ["thanks", "appreciation", "praise", "notice", "warning", "penalty", "investigation"]
@@ -39,6 +39,7 @@ TASK_PRIORITY = ["low", "medium", "high", "urgent"]
 TASK_STATUS = ["open", "in_progress", "done", "cancelled"]
 ITEM_TYPES = ["allowance", "reward", "deduction", "salary_cut"]
 ITEM_SHIFT = ["morning", "evening", "both"]
+FINE_TYPES = ["none", "fixed", "percent"]
 PAPER_TYPES = ["appointment_order", "start_order", "national_card", "civil_id", "nationality_cert", "residence_card", "ration_card",
                "passport", "degree_cert", "marriage_contract", "birth_cert", "medical_report", "cv", "other_paper"]
 
@@ -46,7 +47,8 @@ PAPER_TYPES = ["appointment_order", "start_order", "national_card", "civil_id", 
 @dataclass(frozen=True)
 class F:
     key: str
-    type: str = "text"  # text longtext int money percent date month select employee document bool
+    type: str = "text"  # text longtext int money percent date month select combo employee document bool
+    # combo: free text; ``options`` are built-in values (translated in the UI), the rest come from saved lists
     required: bool = False
     options: tuple[str, ...] = ()
     default: Any = None
@@ -119,7 +121,7 @@ _k(Kind(
         F("birth_date", "date"), F("birth_place"), F("national_id"), F("marital_status", "select", options=o(*MARITAL)),
         F("children_count", "int", default=0), F("phone"), F("email"), F("address", wide=True),
         F("degree", "select", options=o(*DEGREES), required=True), F("specialization"), F("university"), F("graduation_year", "int"),
-        F("job_title", required=True), F("grade", "int", required=True, default=7), F("stage", "int", required=True, default=1),
+        F("job_title", required=True), F("grade", "int"), F("stage", "int"),
         F("hire_date", "date"), F("start_date", "date"),
         F("department"), F("division"), F("unit"),
         F("employment_type", "select", options=o(*EMP_TYPES), default="permanent"),
@@ -157,11 +159,11 @@ _k(Kind(
 _k(Kind(
     "personal_docs", "hr", title="paper_type", date="issue_date",
     fields=(
-        EMP, F("paper_type", "select", options=o(*PAPER_TYPES), required=True, default="appointment_order"),
+        EMP, F("paper_type", "combo", options=o(*PAPER_TYPES), required=True, default="appointment_order"),
         F("paper_no"), F("issue_date", "date"), F("expiry_date", "date"), F("issuer"), NOTES,
     ),
     columns=("employee_id", "paper_type", "paper_no", "issue_date", "expiry_date", "issuer"),
-    search=("paper_no", "issuer", "notes"), filters=("paper_type",),
+    search=("paper_type", "paper_no", "issuer", "notes"),
 ))
 
 _k(Kind(
@@ -178,8 +180,11 @@ _k(Kind(
     "leaves", "hr", title="leave_type", date="start_date",
     fields=(
         EMP, F("leave_type", "select", options=o(*LEAVE_TYPES), required=True, default="ordinary"),
-        F("start_date", "date", required=True), F("end_date", "date", required=True), F("days", "int"),
-        F("request_date", "date"), F("status", "select", options=o(*LEAVE_STATUS), default="pending"),
+        F("start_date", "date", required=True),
+        F("end_date", "date", show_if=("leave_type", ("ordinary", "sick", "unpaid", "special", "study", "maternity"))),
+        F("hours", "int", show_if=("leave_type", ("hourly",))),
+        F("from_time", show_if=("leave_type", ("hourly",))), F("to_time", show_if=("leave_type", ("hourly",))),
+        F("days", "int"), F("request_date", "date"), F("status", "select", options=o(*LEAVE_STATUS), default="pending"),
         F("approved_by"), F("resumed_date", "date"),
         F("shift", "select", options=o(*ITEM_SHIFT), default="both"), DOC, NOTES,
     ),
@@ -290,9 +295,11 @@ _k(Kind(
 
 _k(Kind(
     "advances", "finance", title="amount", date="date",
-    fields=(EMP, F("amount", "money", required=True), F("date", "date", required=True), F("installment", "money", required=True),
-            F("start_month", "month"), DOC, NOTES),
-    columns=("employee_id", "amount", "date", "installment", "start_month"), search=("notes",),
+    fields=(EMP, F("amount", "money", required=True), F("date", "date", required=True),
+            F("months", "int"), F("installment", "money"), F("start_month", "month"),
+            F("fine_type", "select", options=o(*FINE_TYPES), default="none"),
+            F("fine_value", "money", show_if=("fine_type", ("fixed", "percent"))), DOC, NOTES),
+    columns=("employee_id", "amount", "date", "months", "installment", "start_month"), search=("notes",),
 ))
 
 _k(Kind(

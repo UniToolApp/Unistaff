@@ -14,6 +14,9 @@ def before_save(ctx: Ctx, kind: str, data: dict, old: dict | None, force: bool, 
 
 
 def after_save(ctx: Ctx, kind: str, new: dict, old: dict | None, apply: bool) -> None:
+    if kind in ("employees", "personal_docs"):
+        from .lists import remember
+        remember(ctx, new)
     fn = globals().get(f"_after_{kind}")
     if fn:
         fn(ctx, new, old, apply)
@@ -52,11 +55,19 @@ def _after_employees(ctx, new, old, apply):
 
 # ------------------------------------------------------------------ leaves
 def _before_leaves(ctx, data, old, force, warnings):
-    data["days"] = leave_days(data.get("start_date"), data.get("end_date"))
+    if data["leave_type"] == "hourly":
+        # an hourly leave is part of one day: it never counts as days of leave
+        data["end_date"] = data["start_date"]
+        data["days"] = 0
+    else:
+        if not data.get("end_date"):
+            raise ServiceError("required", "end_date is required", {"field": "end_date"})
+        data["hours"] = data["from_time"] = data["to_time"] = None
+        data["days"] = leave_days(data.get("start_date"), data.get("end_date"))
     emp = ctx.db.one("SELECT degree, shift FROM employees WHERE id=?", (data["employee_id"],))
     if emp and emp["shift"] != "both":
         data["shift"] = "both"
-    if data.get("status") == "rejected":
+    if data.get("status") == "rejected" or data["leave_type"] == "hourly":
         return
     ov = ctx.db.one(
         "SELECT id, start_date, end_date FROM leaves WHERE employee_id=? AND id<>? AND deleted_at IS NULL AND status<>'rejected' "
@@ -150,10 +161,32 @@ def _after_contracts(ctx, new, old, apply):
 
 # ------------------------------------------------------------------ advances
 def _before_advances(ctx, data, old, force, warnings):
-    if data["installment"] <= 0 or data["installment"] > data["amount"]:
+    """Repaid from the salary over ``months`` months, or by a fixed ``installment``; one gives the other."""
+    import math
+    amount = data["amount"]
+    if amount <= 0:
+        raise ServiceError("invalid", "The amount must be more than zero", {"field": "amount"})
+    months, inst = data.get("months"), data.get("installment")
+    if months is not None and months < 1:
+        raise ServiceError("invalid", "Months must be at least 1", {"field": "months"})
+    if old and inst and months and old.get("months") != months and old.get("installment") == inst:
+        inst = None  # the months were changed: work the installment out again
+    if months and not inst:
+        inst = math.ceil(amount / months)
+    if not inst:
+        raise ServiceError("required", "Give the months or the installment", {"field": "months"})
+    if inst <= 0 or inst > amount:
         raise ServiceError("invalid", "Installment must be between 0 and the amount", {"field": "installment"})
+    data["installment"] = inst
+    data["months"] = math.ceil(amount / inst - 1e-9)
     if not data.get("start_month"):
         data["start_month"] = data["date"][:7]
+    if (data.get("fine_type") or "none") == "none":
+        data["fine_type"], data["fine_value"] = "none", None
+    elif not data.get("fine_value"):
+        raise ServiceError("required", "Fine value is required", {"field": "fine_value"})
+    elif data["fine_type"] == "percent" and data["fine_value"] > 100:
+        raise ServiceError("invalid", "A percentage is at most 100", {"field": "fine_value"})
 
 
 def _before_advance_payments(ctx, data, old, force, warnings):

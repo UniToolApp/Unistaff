@@ -68,7 +68,7 @@ function Sheet() {
   const cols: Col<any>[] = [
     { key: "employee_name", label: t("c.employee"), render: (r) => <EmployeeLink id={r.employee_id} name={r.employee_name} /> },
     { key: "shift", label: "", render: (r) => <Badge tone={r.shift === "evening" ? "warning" : "neutral"}>{r.shift === "evening" ? <Moon className="size-3" /> : <Sun className="size-3" />}{to(r.shift)}</Badge> },
-    { key: "grade", label: "", render: (r) => <span className="tabular text-muted">{r.grade}/{r.stage}</span> },
+    { key: "grade", label: "", render: (r) => r.grade != null ? <span className="tabular text-muted">{r.grade}/{r.stage ?? "—"}</span> : null },
     { key: "nominal", label: "", align: "end", render: (r) => money(r.nominal) },
     { key: "allowances", label: "", align: "end", render: (r) => money(r.allowances) },
     { key: "rewards", label: "", align: "end", render: (r) => money(r.rewards) },

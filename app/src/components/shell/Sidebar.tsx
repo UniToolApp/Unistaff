@@ -121,16 +121,18 @@ function ArrangeDone() {
 }
 
 // ----------------------------------------------------------------------------- top bar
-function TopItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boolean; iconOnly: boolean; i: number }) {
+function TopItem({ item, isActive, iconOnly, i, mode }: { item: Item; isActive: boolean; iconOnly: boolean; i: number; mode: "row" | "stack" | "stack-tight" }) {
   const it = useItem(item, isActive);
+  const stacked = mode !== "row" && !iconOnly;
   return (
-    <a {...it.props} title={iconOnly ? item.label : undefined} aria-label={item.label}
-      className={cn("relative z-[1] flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent-on-dark",
+    <a {...it.props} title={iconOnly || mode === "stack-tight" ? item.label : undefined} aria-label={item.label}
+      className={cn("relative z-[1] flex shrink-0 items-center rounded-md transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent-on-dark",
+        stacked ? cn("flex-col justify-center gap-0.5 py-1 text-[10.5px] leading-tight", mode === "stack" ? "px-1.5" : "px-1") : "gap-2 px-2.5 py-1.5 text-[12.5px]",
         isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg hover:text-sidebar-strong", it.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), it.hidden && "opacity-40")}>
       <Ring refEl={it.ring} />
       <item.icon className={cn("size-4 shrink-0 transition-colors", item.pinned ? "text-[#f1cf7b]" : isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />
-      {!iconOnly && <span className="u-nav-label max-w-[160px] truncate">{item.label}</span>}
-      {!iconOnly ? <BadgeCount n={item.badge} /> : <BadgeCount n={item.badge} corner />}
+      {!iconOnly && <span className={cn("u-nav-label truncate", stacked ? (mode === "stack" ? "max-w-[92px]" : "max-w-[64px]") : "max-w-[160px]")}>{item.label}</span>}
+      {!iconOnly && !stacked ? <BadgeCount n={item.badge} /> : <BadgeCount n={item.badge} corner />}
       {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
     </a>
   );
@@ -149,7 +151,7 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
 
   useLayoutEffect(() => {
     const el = navRef.current;
-    if (el && level < 4 && el.scrollWidth > el.clientWidth + 1) setLevel(level + 1);
+    if (el && level < 5 && el.scrollWidth > el.clientWidth + 1) setLevel(level + 1);
   });
   useEffect(() => {
     const el = headerRef.current;
@@ -179,8 +181,11 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
     return () => { clearTimeout(tm); ro.disconnect(); window.removeEventListener("resize", place); };
   }, [active, mini, order, level]);
 
-  // Icons only; the current page also shows its name, which goes away only when the window is too narrow.
-  const iconsOnly = (isActive: boolean, _group: string) => mini || !isActive || level >= 1;
+  // Every section shows its name. When the window is too narrow the names are shortened, then only the
+  // current page keeps its name, and at last only icons are left (hover shows the name).
+  // level 0: icon and name side by side; 1: name under the icon; 2: shorter names; 3: only the current page named; 4: icons.
+  const iconsOnly = (isActive: boolean, _group: string) => mini || level >= 4 || (level >= 3 && !isActive);
+  const mode = level === 0 ? "row" : level === 1 ? "stack" : level === 2 ? "stack-tight" : "row";
   const activeKey = (it: Item) => (it.pinned ? false : it.key === active);
 
   // window buttons on the physical right: first child in RTL, last in LTR
@@ -201,8 +206,8 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
           )}
           {groups.map((g, gi) => (
             <div key={g.group} className="flex shrink-0 items-center gap-0.5">
-              {gi > 0 && <span className="mx-1.5 h-5 w-px bg-white/10" style={{ background: document.documentElement.dataset.navtone === "light" ? "var(--sidebar-line)" : undefined }} />}
-              {g.items.map((it, i) => <TopItem key={it.key} item={it} i={i} isActive={activeKey(it)} iconOnly={iconsOnly(activeKey(it), g.group)} />)}
+              {gi > 0 && <span className={cn("h-5 w-px bg-white/10", level >= 1 ? "mx-0.5" : "mx-1.5")} style={{ background: document.documentElement.dataset.navtone === "light" ? "var(--sidebar-line)" : undefined }} />}
+              {g.items.map((it, i) => <TopItem key={it.key} item={it} i={i} isActive={activeKey(it)} iconOnly={iconsOnly(activeKey(it), g.group)} mode={mode} />)}
             </div>
           ))}
         </div>

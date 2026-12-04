@@ -67,6 +67,8 @@ def clean(ctx: Ctx, kind: Kind, rec: dict, partial: bool = False) -> dict:
             elif f.type == "select":
                 if v not in f.options:
                     raise ValueError
+            elif f.type in ("text", "combo"):
+                v = " ".join(str(v).split())  # exactly one space between words (names print cleanly)
         except (TypeError, ValueError):
             raise ServiceError("invalid", f"{f.key} is invalid", {"field": f.key, "value": rec.get(f.key)})
         if f.type == "employee" and not ctx.db.val("SELECT 1 FROM employees WHERE id=?", (v,)):
@@ -113,9 +115,16 @@ def enrich(ctx: Ctx, kind: Kind, rows: list[dict]) -> list[dict]:
             end = parse_date(r.get("end_date"))
             r["state"] = "ended" if end and end < today else "active"
         elif kind.name == "advances":
+            from .payroll import advance_state
             paid = ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL", (r["id"],))
             r["paid"] = paid
             r["remaining"] = round((r.get("amount") or 0) - paid, 2)
+            if r.get("start_month") and r.get("months"):
+                y, m = int(r["start_month"][:4]), int(r["start_month"][5:7]) + int(r["months"]) - 1
+                r["end_month"] = f"{y + (m - 1) // 12}-{(m - 1) % 12 + 1:02d}"
+            st = advance_state(ctx, r, today.isoformat()[:7]) if r["remaining"] > 0.001 else None
+            r["overdue"] = st["arrears"] if st else 0
+            r["state"] = "done" if r["remaining"] <= 0.001 else "late" if r["overdue"] else "active"
         elif kind.name == "tasks":
             due = parse_date(r.get("due_date"))
             r["overdue"] = bool(due and due < today and r.get("status") in ("open", "in_progress"))

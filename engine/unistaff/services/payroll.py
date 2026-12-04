@@ -155,19 +155,71 @@ def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None,
             detail.append(d)
             deductions += d["amount"]
         if shift == shifts[0]:
+            # last month's leave beyond the limit, and hourly leave, come off this month's salary
+            from .leave import prev_month, usage
+            lm = prev_month(month)
+            u = usage(ctx, emp["id"], lm, rules)
+            lv = rules["leave"]
+            if u["excess"]:
+                a = round(u["excess"] * (daily if lv.get("excessMode", "daily") == "daily" else float(lv.get("excessAmount") or 0)))
+                if a:
+                    detail.append({"type": "deduction", "code": "leave_excess", "amount": a, "days": u["excess"], "month": lm})
+                    deductions += a
+            if u["hourlyCharged"]:
+                if lv.get("hourlyMode", "days") == "days":
+                    a = round(daily * u["hourlyDays"])
+                else:
+                    a = round(u["hourlyCharged"] * float(lv.get("hourlyAmount") or 0))
+                if a:
+                    detail.append({"type": "deduction", "code": "hourly_leave", "amount": a, "count": u["hourlyCharged"],
+                                   "days": u["hourlyDays"], "month": lm})
+                    deductions += a
             for adv in ctx.db.q("SELECT * FROM advances WHERE employee_id=? AND deleted_at IS NULL AND COALESCE(start_month,'')<=?",
                                 (emp["id"], month)):
-                paid = ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
-                                  "AND COALESCE(month,'')<>?", (adv["id"], month))
-                left = float(adv["amount"]) - float(paid)
-                if left > 0.001:
-                    a = round(min(float(adv["installment"]), left), 2)
-                    detail.append({"type": "deduction", "code": "advance", "amount": a, "advance_id": adv["id"], "remaining": left - a})
+                st = advance_state(ctx, adv, month)
+                if st["left"] > 0.001:
+                    a = round(min(st["due"], st["left"]), 2)
+                    row = {"type": "deduction", "code": "advance", "amount": a, "advance_id": adv["id"], "remaining": round(st["left"] - a, 2)}
+                    if st["arrears"]:
+                        row["arrears"] = st["arrears"]
+                    detail.append(row)
                     deductions += a
+                if st["fine"]:
+                    detail.append({"type": "deduction", "code": "advance_fine", "amount": st["fine"], "advance_id": adv["id"],
+                                   "arrears": st["arrears"]})
+                    deductions += st["fine"]
         deductions = min(deductions, gross)
         lines.append({"employee_id": emp["id"], "shift": shift, "nominal": nominal, "allowances": allowances, "rewards": rewards,
                       "gross": gross, "deductions": deductions, "net": round(gross - deductions, 2), "detail": detail})
     return lines
+
+
+def _months_between(a: str, b: str) -> int:
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
+
+
+def advance_state(ctx: Ctx, adv: dict, month: str) -> dict:
+    """Where an advance stands at the start of ``month``.
+
+    ``arrears``: installments that fell due in earlier months and were not paid; they are taken
+    this month on top of the installment (``due``), and, when the advance has a fine, the fine is
+    charged for every month that starts with arrears.
+    """
+    paid_before = float(ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
+                                   "AND COALESCE(month, substr(date,1,7))<?", (adv["id"], month)) or 0)
+    paid_other = float(ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
+                                  "AND COALESCE(month,'')<>?", (adv["id"], month)) or 0)
+    amount, inst = float(adv["amount"]), float(adv["installment"] or adv["amount"])
+    start = adv.get("start_month") or (adv.get("date") or month)[:7]
+    elapsed = max(0, _months_between(start, month))
+    expected = min(amount, inst * elapsed)
+    arrears = round(max(0.0, expected - paid_before), 2)
+    left = round(amount - paid_other, 2)
+    fine = 0.0
+    if arrears > 0.001 and left > 0.001 and (adv.get("fine_type") or "none") != "none":
+        v = float(adv.get("fine_value") or 0)
+        fine = round(v if adv["fine_type"] == "fixed" else arrears * v / 100)
+    return {"left": left, "due": inst + arrears, "arrears": arrears, "fine": fine, "expected": expected, "paid": paid_before}
 
 
 def _run(ctx: Ctx, month: str) -> dict | None:

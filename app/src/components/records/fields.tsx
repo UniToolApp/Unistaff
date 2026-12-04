@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, call } from "../../lib/engine";
 import { useI18n } from "../../lib/i18n";
@@ -33,20 +33,59 @@ export function RefPicker({ kind, value, onChange, invalid, placeholder, size }:
   );
 }
 
-/** Text input with suggestions from existing values (department, job title…). */
-export function Combo({ value, onChange, suggestions, invalid }: { value: string; onChange: (v: string) => void; suggestions: string[]; invalid?: boolean }) {
+/** Free text with a dropdown of saved choices: pick one, or type a new value (it is kept for next time when the record is saved).
+ *  ``builtIn`` values are stored as keys and shown translated. */
+export function Combo({ value, onChange, suggestions, invalid, builtIn = [], placeholder }: {
+  value: string; onChange: (v: string) => void; suggestions: string[]; invalid?: boolean; builtIn?: string[]; placeholder?: string;
+}) {
+  const { to, t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [active, setActive] = useState(-1);
   const ref = useRef<HTMLInputElement>(null);
-  const list = suggestions.filter((s) => s !== value && s.toLowerCase().includes((value || "").toLowerCase())).slice(0, 8);
+  const shown = builtIn.includes(value) ? to(value) : value ?? "";
+  const all = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { value: string; label: string }[] = [];
+    for (const v of [...builtIn, ...suggestions]) if (v && !seen.has(v)) { seen.add(v); out.push({ value: v, label: builtIn.includes(v) ? to(v) : v }); }
+    return out;
+  }, [builtIn, suggestions, to]);
+  const q = typing ? (shown || "").trim().toLowerCase() : "";
+  const list = (q ? all.filter((o) => o.label.toLowerCase().includes(q)) : all).slice(0, 60);
+  const exact = all.some((o) => o.label === (shown || "").trim());
+  const set = (text: string) => {
+    const hit = builtIn.find((k) => to(k) === text.trim());
+    onChange(hit ?? text);
+  };
+  const pick = (v: string) => { onChange(v); setOpen(false); setTyping(false); };
   return (
     <>
-      <Input ref={ref} value={value ?? ""} invalid={invalid} onChange={(e) => { onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-        onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }} />
-      <Popover anchor={ref} open={open && list.length > 0} onClose={() => setOpen(false)}>
-        <div className="max-h-56 overflow-y-auto p-1">
-          {list.map((s) => (
-            <button key={s} className="flex w-full rounded-md px-2.5 py-1.5 text-start text-[13px] hover:bg-surface-2" onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { onChange(s); setOpen(false); }}>{s}</button>
+      <div className="relative">
+        <Input ref={ref} value={shown} invalid={invalid} placeholder={placeholder} className="pe-8"
+          onChange={(e) => { set(e.target.value); setTyping(true); setOpen(true); setActive(-1); }}
+          onFocus={() => { setTyping(false); setOpen(true); }} onClick={() => setOpen(true)}
+          onBlur={() => { if (typeof value === "string" && value !== value.replace(/\s+/g, " ").trim()) onChange(value.replace(/\s+/g, " ").trim()); }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+            else if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(list.length - 1, i + 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+            else if (e.key === "Enter" && open && active >= 0 && list[active]) { e.preventDefault(); pick(list[active].value); }
+          }} />
+        <button type="button" tabIndex={-1} aria-label={t("a.more")} onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { setTyping(false); setOpen((o) => !o); ref.current?.focus(); }}
+          className="absolute inset-y-0 end-0 grid w-8 place-items-center text-muted hover:text-fg"><ChevronDown className="size-4" /></button>
+      </div>
+      <Popover anchor={ref} open={open && (list.length > 0 || (!!shown.trim() && !exact))} onClose={() => setOpen(false)}>
+        <div className="max-h-64 overflow-y-auto p-1">
+          {shown.trim() && !exact && (
+            <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] text-muted"><Plus className="size-3.5 shrink-0 text-accent" />
+              <span className="truncate">{t("list.newValue", { v: shown.trim() })}</span></div>
+          )}
+          {list.map((o, i) => (
+            <button key={o.value} type="button" className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-[13px] hover:bg-surface-2", i === active && "bg-surface-2")}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.value)}>
+              <span className="min-w-0 flex-1 truncate">{o.label}</span>{o.value === value && <Check className="size-3.5 shrink-0 text-accent" />}
+            </button>
           ))}
         </div>
       </Popover>
@@ -54,16 +93,25 @@ export function Combo({ value, onChange, suggestions, invalid }: { value: string
   );
 }
 
+/** Saved choices for the text fields: job titles, specializations, universities, departments, paper names. */
 let suggestCache: Promise<Record<string, string[]>> | null = null;
+const listeners = new Set<(s: Record<string, string[]>) => void>();
 export function useSuggestions() {
   const [s, setS] = useState<Record<string, string[]>>({});
   useEffect(() => {
-    suggestCache = suggestCache ?? call("employees.departments");
+    suggestCache = suggestCache ?? call("lists.get");
     suggestCache.then(setS).catch(() => (suggestCache = null));
+    listeners.add(setS);
+    return () => { listeners.delete(setS); };
   }, []);
   return s;
 }
-export const resetSuggestions = () => { suggestCache = null; };
+export const resetSuggestions = () => {
+  suggestCache = call<Record<string, string[]>>("lists.get");
+  suggestCache.then((s) => listeners.forEach((f) => f(s))).catch(() => (suggestCache = null));
+};
+/** Text fields whose values are kept as saved choices. */
+export const LIST_KEYS = new Set(["job_title", "specialization", "university", "department", "division", "unit", "paper_type"]);
 
 export function FieldInput({ f, value, onChange, invalid, suggestions }: { f: FieldDef; value: any; onChange: (v: any) => void; invalid?: boolean; suggestions?: Record<string, string[]> }) {
   const { to } = useI18n();
@@ -80,8 +128,10 @@ export function FieldInput({ f, value, onChange, invalid, suggestions }: { f: Fi
     case "employee": return <RefPicker kind="employees" value={value ?? null} onChange={onChange} invalid={invalid} />;
     case "document": return <RefPicker kind="documents" value={value ?? null} onChange={onChange} invalid={invalid} />;
     case "bool": return <div className="flex h-9 items-center"><Switch checked={!!value} onChange={onChange} /></div>;
+    case "combo": return <Combo value={value ?? ""} onChange={onChange} suggestions={suggestions?.[f.key] ?? []} builtIn={f.options} invalid={invalid} />;
     default:
-      if (suggestions && suggestions[f.key]?.length) return <Combo value={value ?? ""} onChange={onChange} suggestions={suggestions[f.key]} invalid={invalid} />;
+      if (LIST_KEYS.has(f.key)) return <Combo value={value ?? ""} onChange={onChange} suggestions={suggestions?.[f.key] ?? []} invalid={invalid} />;
+      if (["from_time", "to_time"].includes(f.key)) return <Input type="time" dir="ltr" value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} />;
       return <Input value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} dir={["email", "phone", "national_id", "emp_no", "doc_no", "serial_no"].includes(f.key) ? "ltr" : undefined} />;
   }
 }
@@ -121,6 +171,7 @@ export function Cell({ f, row, k }: { f?: FieldDef; row: any; k: string }) {
     case "bool": return v ? <Check className="size-4 text-success" /> : <span className="text-muted/60">—</span>;
     case "select": return STATUSY.has(k) && k !== "degree" ? <Badge tone={toneOf(v)} dot={k === "status"}>{to(v)}</Badge> : <span>{to(v)}</span>;
     case "int": return <span className="tabular">{v}</span>;
+    case "combo": return <span className="block max-w-[340px] truncate" dir="auto">{to(v)}</span>;
     default: return <span className={cn("block max-w-[340px] truncate", k === "full_name" && "font-medium")} dir="auto">{String(v)}</span>;
   }
 }

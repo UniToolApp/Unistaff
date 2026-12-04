@@ -42,6 +42,9 @@ FIELDS: dict[str, tuple[str, str]] = {
     "paper_type": ("نوع المستمسك", "Paper"), "paper_no": ("الرقم", "Number"), "issue_date": ("تاريخ الإصدار", "Issue date"),
     "expiry_date": ("تاريخ النفاذ", "Expiry date"), "fingerprint_id": ("رقم البصمة", "Fingerprint ID"),
     "check_in": ("وقت الحضور", "Check-in"), "check_out": ("وقت الانصراف", "Check-out"),
+    "hours": ("عدد الساعات", "Hours"), "from_time": ("من الساعة", "From"), "to_time": ("إلى الساعة", "To"),
+    "months": ("عدد الأشهر (الأقساط)", "Months (installments)"), "fine_type": ("غرامة التأخير", "Late fine"),
+    "fine_value": ("قيمة الغرامة", "Fine value"), "end_month": ("شهر آخر قسط", "Last installment"), "overdue": ("المتأخر", "Overdue"),
 }
 
 OPTIONS: dict[str, tuple[str, str]] = {
@@ -64,7 +67,7 @@ OPTIONS: dict[str, tuple[str, str]] = {
     "complete": ("مكتمل", "Complete"), "incomplete": ("غير مكتمل", "Incomplete"),
     "division_head": ("مسؤول شعبة", "Division head"), "unit_head": ("مسؤول وحدة", "Unit head"), "rapporteur": ("مقرر قسم", "Rapporteur"),
     "lab_head": ("مسؤول مختبر", "Lab head"), "committee": ("عضو لجنة", "Committee member"), "other_role": ("أخرى", "Other"),
-    "ordinary": ("اعتيادية", "Ordinary"), "sick": ("مرضية", "Sick"), "unpaid": ("بدون راتب", "Unpaid"), "special": ("خاصة", "Special"),
+    "ordinary": ("اعتيادية", "Ordinary"), "hourly": ("زمنية", "Hourly"), "sick": ("مرضية", "Sick"), "unpaid": ("بدون راتب", "Unpaid"), "special": ("خاصة", "Special"),
     "study": ("دراسية", "Study"), "maternity": ("أمومة", "Maternity"), "pending": ("بانتظار الموافقة", "Pending"),
     "approved": ("موافق عليها", "Approved"), "rejected": ("مرفوضة", "Rejected"),
     "absence": ("غياب", "Absence"), "late": ("تأخير", "Late"), "interruption": ("انقطاع", "Interruption"), "start_work": ("مباشرة", "Start"),
@@ -76,6 +79,8 @@ OPTIONS: dict[str, tuple[str, str]] = {
     "open": ("مفتوحة", "Open"), "in_progress": ("قيد التنفيذ", "In progress"), "done": ("منجزة", "Done"), "cancelled": ("ملغاة", "Cancelled"),
     "allowance": ("مخصصات", "Allowance"), "reward": ("مكافأة", "Reward"), "deduction": ("استقطاع", "Deduction"),
     "ended": ("منتهي", "Ended"),
+    "none": ("بدون غرامة", "No fine"), "fixed": ("مبلغ ثابت عن كل شهر تأخير", "Fixed amount per late month"),
+    "percent": ("نسبة من المبلغ المتأخر", "Percentage of the overdue amount"),
     "appointment_order": ("أمر التعيين", "Appointment order"), "start_order": ("أمر المباشرة", "Start-of-work order"),
     "national_card": ("البطاقة الوطنية الموحدة", "National ID card"), "civil_id": ("هوية الأحوال المدنية", "Civil ID"),
     "nationality_cert": ("شهادة الجنسية", "Nationality certificate"), "residence_card": ("بطاقة السكن", "Residence card"),

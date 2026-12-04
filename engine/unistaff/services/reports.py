@@ -14,7 +14,7 @@ from ..schema import KINDS
 from .audit import audit
 from .rules import get_rules
 
-SELECT_KEYS = {f.key for k in KINDS.values() for f in k.fields if f.type == "select"} | {"state", "k_option"}
+SELECT_KEYS = {f.key for k in KINDS.values() for f in k.fields if f.type in ("select", "combo")} | {"state", "k_option"}
 MONEY_KEYS = {"nominal_salary", "evening_salary", "amount", "salary", "old_salary", "new_salary", "installment", "paid", "remaining",
               "nominal", "allowances", "rewards", "gross", "deductions", "net"}
 
@@ -320,7 +320,8 @@ EXTRA_LABELS = {
     "interruption_days": ("أيام الانقطاع", "Interruption days"), "late_times": ("مرات التأخير", "Late times"),
     "late_minutes": ("دقائق التأخير", "Late minutes"), "retirement": ("التوقيفات التقاعدية", "Retirement"), "tax": ("الضريبة", "Tax"),
     "unpaid_leave": ("إجازة بدون راتب", "Unpaid leave"), "absence": ("غياب", "Absence"), "late": ("تأخير", "Late"),
-    "advance": ("قسط سلفة", "Advance installment"), "salary_cut": ("قطع راتب", "Salary cut"), "deduction": ("استقطاع", "Deduction"),
+    "advance": ("قسط سلفة", "Advance installment"), "advance_fine": ("غرامة تأخير سلفة", "Advance late fine"),
+    "leave_excess": ("إجازات فوق الحد", "Leave over the limit"), "hourly_leave": ("إجازات زمنية", "Hourly leave"), "salary_cut": ("قطع راتب", "Salary cut"), "deduction": ("استقطاع", "Deduction"),
     "section": ("القسم", "Section"), "item": ("البند", "Item"), "value": ("القيمة", "Value"),
     "ms_people": ("الموظفون", "People"), "ms_active": ("الموظفون المستمرون", "Active employees"), "ms_hired": ("المعيّنون هذا الشهر", "Hired this month"),
     "ms_left": ("تركوا الخدمة هذا الشهر", "Left this month"), "ms_evening": ("بدوام مسائي", "On the evening shift"),
@@ -391,44 +392,135 @@ def _org(ctx: Ctx) -> str:
     return " · ".join(x for x in (o.get("parent"), o.get("name"), o.get("department")) if x)
 
 
-def write_xlsx(path: Path, title: str, columns: list[str], rows: list[dict], lang: str, totals: dict | None = None) -> None:
+# Report look (matches the department's Excel template): blue title band, gray headings,
+# light-blue alternate rows, thin column rules inside a thick frame.
+X_BLUE, X_HEAD, X_BAND, X_FONT = "29559C", "D3D3D3", "F0F8FF", "Calibri"
+NUMERIC_KEYS = {"n", "days", "grade", "stage", "year", "score", "minutes", "children_count", "graduation_year", "hours", "months",
+                "absence_days", "interruption_days", "late_times", "late_minutes", "seniority_months"}
+
+
+def _text_width(v: Any) -> float:
+    """Rough Excel width of a value (Arabic letters are a little wider than the column unit)."""
+    s = str(v if v is not None else "")
+    return sum(1.15 if "\u0600" <= ch <= "\u06ff" else 1.0 for ch in s)
+
+
+def write_xlsx(path: Path, title: str, columns: list[str], rows: list[dict], lang: str, totals: dict | None = None,
+               subtitle: str = "", org: str = "") -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
     wb = Workbook()
     ws = wb.active
-    ws.title = title[:28] or "Report"
-    ws.sheet_view.rightToLeft = lang == "ar"
-    ws.append([title])
-    ws["A1"].font = Font(bold=True, size=14, color="1F5A3D")
-    ws.append([])
-    ws.append([label(c, lang) for c in columns])
-    head = ws.max_row
-    thin = Side(style="thin", color="DFE2E7")
-    for cell in ws[head]:
-        cell.font = Font(bold=True)
-        cell.fill = PatternFill("solid", fgColor="E3F1E9")
-        cell.border = Border(bottom=Side(style="medium", color="2E7D57"))
-    for r in rows:
-        vals = []
-        for c in columns:
-            v = r.get(c)
-            vals.append(v if (c in MONEY_KEYS or isinstance(v, (int, float))) and c not in SELECT_KEYS else fmt(c, v, lang))
-        ws.append(vals)
-    if totals:
-        ws.append([("المجموع" if lang == "ar" else "Total") if i == 0 else (totals.get(c) if c in totals else None)
-                   for i, c in enumerate(columns)])
-        for cell in ws[ws.max_row]:
-            cell.font = Font(bold=True)
-    for row in ws.iter_rows(min_row=head + 1):
-        for cell in row:
-            cell.border = Border(bottom=thin)
-            if isinstance(cell.value, float):
+    ws.title = "".join(ch for ch in title if ch not in "[]:*?/\\")[:31] or "Report"
+    rtl = lang == "ar"
+    ws.sheet_view.rightToLeft = rtl
+    ws.sheet_view.showGridLines = False
+    n = max(1, len(columns))
+    last = get_column_letter(n)
+    start = "right" if rtl else "left"
+    medium, thick, thin = Side(style="medium"), Side(style="thick"), Side(style="thin")
+    fill = lambda c: PatternFill("solid", fgColor=c)  # noqa: E731
+
+    def box(r1: int, r2: int, side: Side, top: Side | None = None, bottom: Side | None = None) -> None:
+        for r in range(r1, r2 + 1):
+            for ci in range(1, n + 1):
+                cell = ws.cell(row=r, column=ci)
+                b = cell.border
+                cell.border = Border(left=side if ci == 1 else b.left, right=side if ci == n else b.right,
+                                     top=(top or side) if r == r1 else b.top, bottom=(bottom or side) if r == r2 else b.bottom)
+
+    # title band (rows 1-2) and the "made by" line (row 3), framed together
+    ws.merge_cells(f"A1:{last}2")
+    ws["A1"] = title
+    ws["A1"].font = Font(name=X_FONT, size=20, color="FFFFFF")
+    ws["A1"].fill = fill(X_BLUE)
+    ws["A1"].alignment = Alignment(horizontal=start, vertical="center", indent=2)
+    ws.row_dimensions[1].height = 22
+    ws.row_dimensions[2].height = 22
+    made = f"أُنشئ بواسطة UniStaff بتاريخ {date.today().isoformat()}" if rtl else f"Created with UniStaff on {date.today().isoformat()}"
+    ws.merge_cells(f"A3:{last}3")
+    ws["A3"] = "   ·   ".join(x for x in (org, made) if x)
+    ws["A3"].font = Font(name=X_FONT, size=11)
+    ws["A3"].alignment = Alignment(horizontal=start, vertical="center", indent=2)
+    ws.row_dimensions[3].height = 20
+    box(1, 3, medium)
+    # a line about what the report holds
+    ws.row_dimensions[4].height = 8
+    info = "   ·   ".join(x for x in (subtitle, f"{len(rows)} " + ("سجل" if rtl else "records")) if x)
+    ws.merge_cells(f"A5:{last}5")
+    ws["A5"] = info
+    ws["A5"].font = Font(name=X_FONT, size=11, color="404040")
+    ws["A5"].alignment = Alignment(horizontal=start, vertical="center", indent=1)
+    ws.row_dimensions[5].height = 20
+    # the table
+    head = 6
+    for ci, c in enumerate(columns, start=1):
+        cell = ws.cell(row=head, column=ci, value=label(c, lang))
+        cell.font = Font(name=X_FONT, size=11, bold=True)
+        cell.fill = fill(X_HEAD)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = Border(left=thin if ci > 1 else None)
+    ws.row_dimensions[head].height = 24
+    widths = [_text_width(label(c, lang)) for c in columns]
+    long_text = [False] * n
+    r = head
+    for i, rec in enumerate(rows):
+        r += 1
+        for ci, c in enumerate(columns, start=1):
+            v = rec.get(c)
+            val = v if (c in MONEY_KEYS or isinstance(v, (int, float))) and c not in SELECT_KEYS and not isinstance(v, bool) else fmt(c, v, lang)
+            if isinstance(val, str):
+                val = " ".join(val.split())  # one space between words
+            cell = ws.cell(row=r, column=ci, value=val if val != "" else None)
+            cell.font = Font(name=X_FONT, size=11)
+            if i % 2 == 0:
+                cell.fill = fill(X_BAND)
+            numeric = isinstance(val, (int, float))
+            if c in MONEY_KEYS and numeric:
                 cell.number_format = "#,##0"
-            cell.alignment = Alignment(vertical="center")
-    for i, c in enumerate(columns, start=1):
-        width = max([len(str(label(c, lang)))] + [len(str(fmt(c, r.get(c), lang))) for r in rows[:300]]) + 3
-        ws.column_dimensions[ws.cell(row=head, column=i).column_letter].width = min(48, max(9, width))
-    ws.freeze_panes = ws.cell(row=head + 1, column=1)
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif numeric or c in NUMERIC_KEYS or c in SELECT_KEYS or "date" in c or c in ("month", "start_month", "end_month"):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                w = _text_width(val)
+                long_text[ci - 1] |= w > 48
+                cell.alignment = Alignment(horizontal=start, vertical="center", indent=1, wrap_text=w > 48)
+            cell.border = Border(left=thin if ci > 1 else None)
+            if i < 400:
+                shown = f"{val:,.0f}" if c in MONEY_KEYS and numeric else val
+                widths[ci - 1] = max(widths[ci - 1], _text_width(shown))
+        if not any(long_text):
+            ws.row_dimensions[r].height = 20
+    last_body = r
+    if totals:
+        r += 1
+        for ci, c in enumerate(columns, start=1):
+            v = ("المجموع" if rtl else "Total") if ci == 1 else totals.get(c)
+            cell = ws.cell(row=r, column=ci, value=v)
+            cell.font = Font(name=X_FONT, size=11, bold=True)
+            cell.fill = fill(X_HEAD)
+            cell.alignment = Alignment(horizontal="center" if ci > 1 else start, vertical="center", indent=0 if ci > 1 else 1)
+            if isinstance(v, (int, float)):
+                cell.number_format = "#,##0"
+            cell.border = Border(left=thin if ci > 1 else None, top=medium, bottom=medium)
+        ws.row_dimensions[r].height = 22
+    box(head, max(r, head), thick, top=thick, bottom=medium if totals else thick)
+    for ci in range(1, n + 1):
+        ws.column_dimensions[get_column_letter(ci)].width = round(min(50, max(10, widths[ci - 1] + 5)), 1)
+    ws.freeze_panes = ws.cell(row=head + 1, column=2 if n > 2 else 1)
+    # printing: fit to the page width, repeat the headings
+    ws.print_title_rows = f"{head}:{head}"
+    ws.page_setup.orientation = "landscape" if n > 6 else "portrait"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_options.horizontalCentered = True
+    ws.page_margins.left = ws.page_margins.right = 0.4
+    ws.page_margins.top = ws.page_margins.bottom = 0.5
+    ws.oddFooter.center.text = "&P / &N"
+    del last_body
     wb.save(path)
 
 
@@ -437,10 +529,12 @@ def write_pdf(ctx: Ctx, path: Path, title: str, subtitle: str, columns: list[str
     body = [[fmt(c, r.get(c), lang) for c in columns] for r in rows]
     if totals:
         body.append([("المجموع" if lang == "ar" else "Total") if i == 0 else fmt(c, totals.get(c), lang) for i, c in enumerate(columns)])
-    numeric = {i for i, c in enumerate(columns) if c in MONEY_KEYS or c in ("n", "days", "grade", "stage", "year", "score")}
-    t = pdf.table(body, [label(c, lang) for c in columns], lang, numeric=numeric)
+    numeric = {i for i, c in enumerate(columns) if c in MONEY_KEYS or c in NUMERIC_KEYS or c in SELECT_KEYS or "date" in c or "month" in c}
+    from reportlab.lib.pagesizes import A4, landscape
+    avail = (landscape(A4) if wide else A4)[0] - 2 * pdf.MARGIN
+    t = pdf.table(body, [label(c, lang) for c in columns], lang, numeric=numeric, avail=avail, totals=bool(totals))
     count = f"{len(rows)} " + ("سجل" if lang == "ar" else "records")
-    pdf.build(path, title, f"{subtitle} · {count}" if subtitle else count, [t], lang, wide, _org(ctx))
+    pdf.build(path, title, f"{subtitle}  ·  {count}" if subtitle else count, [t], lang, wide, _org(ctx))
 
 
 def _out_path(path: str | None, suffix: str) -> tuple[Path, bool]:
@@ -481,7 +575,7 @@ def export(ctx: Ctx, name: str, params: dict | None = None, format: str = "xlsx"
         title = REPORT_TITLES.get(name, (name, name))[0 if lang == "ar" else 1]
         out, temp = _out_path(path, "." + format)
         if format == "xlsx":
-            write_xlsx(out, title, data["columns"], data["rows"], lang, data.get("totals"))
+            write_xlsx(out, title, data["columns"], data["rows"], lang, data.get("totals"), data.get("subtitle", ""), _org(ctx))
         else:
             write_pdf(ctx, out, title, data.get("subtitle", ""), data["columns"], data["rows"], lang, r.wide, data.get("totals"))
         job.step(2, "written")
@@ -515,7 +609,7 @@ def export_kind(ctx: Ctx, kind: str, ids: list[int] | None = None, format: str =
         out, temp = _out_path(path, "." + format)
         title = kind_title(kind, lang)
         if format == "xlsx":
-            write_xlsx(out, title, cols, rows, lang)
+            write_xlsx(out, title, cols, rows, lang, org=_org(ctx))
         else:
             write_pdf(ctx, out, title, "", cols, rows, lang, len(cols) > 6)
         job.step(1)
@@ -543,10 +637,8 @@ def employee_file_pdf(ctx: Ctx, emp_id: int, out: Path, lang: str) -> None:
         img = RLImage(str(ph), 30 * mm, 30 * mm)
         img.hAlign = "RIGHT" if lang == "ar" else "LEFT"
         blocks.append(img)
-    half = (len(pairs) + 1) // 2
-    grid = [[a[0], a[1], *(pairs[half + i] if half + i < len(pairs) else ("", ""))] for i, a in enumerate(pairs[:half])]
     blocks.append("البيانات الشخصية والوظيفية" if lang == "ar" else "Personal and job details")
-    blocks.append(pdf.table(grid, ["", "", "", ""], lang))
+    blocks.append(pdf.kv_table(pairs, lang))
     c = p["career"]
     if c.get("service"):
         s = c["service"]
@@ -567,7 +659,8 @@ def employee_file_pdf(ctx: Ctx, emp_id: int, out: Path, lang: str) -> None:
         rows = ctx.db.q(f"SELECT * FROM {kind} WHERE employee_id=? AND deleted_at IS NULL ORDER BY {k.date or 'id'} DESC", (emp_id,))
         cols = [col for col in k.columns if col != "employee_id"]
         blocks.append(kind_title(kind, lang))
-        blocks.append(pdf.table([[fmt(col, r.get(col), lang) for col in cols] for r in rows], [label(col, lang) for col in cols], lang))
+        num = {i for i, col in enumerate(cols) if col in MONEY_KEYS or col in NUMERIC_KEYS or col in SELECT_KEYS or "date" in col}
+        blocks.append(pdf.table([[fmt(col, r.get(col), lang) for col in cols] for r in rows], [label(col, lang) for col in cols], lang, numeric=num))
     title = REPORT_TITLES["employee_file"][0 if lang == "ar" else 1] + " — " + str(e["full_name"])
     pdf.build(out, title, f"{e.get('job_title') or ''} · {e.get('department') or ''}", blocks, lang, False, _org(ctx))
 

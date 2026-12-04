@@ -20,9 +20,10 @@ import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
 import { useTheme, type Accent, type Backdrop, type Density, type Motion, type NavTone, type Theme } from "../lib/theme";
 import { useAsync } from "../lib/useAsync";
+import { resetSuggestions } from "../components/records/fields";
 import { cn, fmtBytes, fmtDateTime } from "../lib/utils";
 
-type Sec = "appearance" | "nav" | "language" | "security" | "data" | "rules" | "templates" | "about";
+type Sec = "appearance" | "nav" | "language" | "security" | "data" | "lists" | "rules" | "templates" | "about";
 
 export default function Settings({ route }: { route: string[] }) {
   const { t } = useI18n();
@@ -32,6 +33,7 @@ export default function Settings({ route }: { route: string[] }) {
     { id: "appearance", label: "set.appearance" }, { id: "nav", label: "set.nav" }, { id: "language", label: "set.language" },
     { id: "security", label: "set.security" },
     ...(can("admin") ? [{ id: "data" as Sec, label: "set.data" as Key }] : []),
+    ...(can("hr", "write") ? [{ id: "lists" as Sec, label: "list.title" as Key }] : []),
     ...(admin ? [{ id: "rules" as Sec, label: "set.rules" as Key }, { id: "templates" as Sec, label: "set.templates" as Key }] : []),
     { id: "about", label: "set.about" },
   ];
@@ -52,6 +54,7 @@ export default function Settings({ route }: { route: string[] }) {
           {sec === "language" && <Language />}
           {sec === "data" && <Data />}
           {sec === "rules" && <Rules />}
+          {sec === "lists" && <Lists />}
           {sec === "security" && <Security />}
           {sec === "templates" && <Templates />}
           {sec === "about" && <About />}
@@ -488,6 +491,57 @@ function Rules() {
           </table>
         </div>
       </Card>
+    </>
+  );
+}
+
+const LIST_SECTIONS: { key: string; label: Key }[] = [
+  { key: "job_title", label: "list.job_title" }, { key: "specialization", label: "list.specialization" }, { key: "university", label: "list.university" },
+  { key: "department", label: "list.department" }, { key: "division", label: "list.division" }, { key: "unit", label: "list.unit" },
+  { key: "paper_type", label: "list.paper_type" },
+];
+
+/** Saved choices offered in the forms; typed once, picked afterwards. */
+function Lists() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, setData, loading } = useAsync<Record<string, string[]>>(() => call("lists.get"), []);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<{ key: string; old: string; v: string } | null>(null);
+  const run = async (method: string, params: Record<string, unknown>) => {
+    try { setData(await call(method, params)); resetSuggestions(); } catch (e) { toast.error(errorText(t, e)); }
+  };
+  if (loading && !data) return <SkeletonRows />;
+  return (
+    <>
+      <p className="text-[13px] text-muted">{t("list.hint")}</p>
+      {LIST_SECTIONS.map((sec) => (
+        <Card key={sec.key}>
+          <CardHeader title={t(sec.label)} description={t("list.count", { n: data?.[sec.key]?.length ?? 0 })} />
+          <div className="flex flex-wrap gap-1.5 p-4">
+            {(data?.[sec.key] ?? []).map((v) => editing?.key === sec.key && editing.old === v ? (
+              <form key={v} className="flex items-center gap-1" onSubmit={async (e) => { e.preventDefault(); const n = editing.v.trim(); setEditing(null);
+                if (n && n !== v) await run("lists.rename", { key: sec.key, old: v, new: n }); }}>
+                <Input autoFocus value={editing.v} onChange={(e) => setEditing({ ...editing, v: e.target.value })} className="h-8 w-56" onBlur={() => setEditing(null)} />
+              </form>
+            ) : (
+              <span key={v} className="group inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface-2/60 ps-3 pe-1 text-[12.5px]">
+                <button className="max-w-[260px] truncate hover:text-accent" title={t("a.rename")} onClick={() => setEditing({ key: sec.key, old: v, v })}>{v}</button>
+                <button aria-label={t("a.remove")} title={t("a.remove")} className="grid size-6 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger"
+                  onClick={async () => { if (await confirm({ title: t("a.remove"), text: t("list.removeText", { v }), confirm: t("a.remove"), danger: true })) await run("lists.remove", { key: sec.key, value: v }); }}>
+                  <Trash className="size-3.5" />
+                </button>
+              </span>
+            ))}
+            <form className="flex items-center gap-1" onSubmit={async (e) => { e.preventDefault(); const v = (draft[sec.key] ?? "").trim(); if (!v) return;
+              await run("lists.add", { key: sec.key, value: v }); setDraft((d) => ({ ...d, [sec.key]: "" })); }}>
+              <Input value={draft[sec.key] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [sec.key]: e.target.value }))} placeholder={t("list.addPh")} className="h-8 w-48" />
+              <Button size="sm" variant="ghost" type="submit" aria-label={t("a.add")}><Plus /></Button>
+            </form>
+          </div>
+        </Card>
+      ))}
     </>
   );
 }
