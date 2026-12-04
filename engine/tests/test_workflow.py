@@ -335,3 +335,22 @@ def test_fingerprint_excel_import(c, tmp_path):
     assert late["minutes"] == 40 and late["check_in"] == "08:40"
     c("attendance.fpLink", employee_id=b["id"], fingerprint_id="55")
     assert c.err("attendance.fpLink", employee_id=a["id"], fingerprint_id="55")["code"] == "duplicate"
+
+
+def test_optional_pin_lock(tmp_path):
+    from unistaff.rpc.server import Dispatcher
+    d = Dispatcher(tmp_path)
+    call = lambda m, **p: d.handle({"id": 1, "method": m, "params": p})  # noqa: E731
+    assert call("lock.status")["result"]["enabled"] is False  # off by default
+    assert "error" in call("lock.set", pin="12")  # too short
+    call("lock.set", pin="2468", idleMinutes=5)
+    assert call("lock.lock")["result"]["locked"] is True
+    assert call("records.list", kind="employees")["error"]["code"] == "locked"
+    assert call("lock.unlock", pin="1111")["error"]["code"] == "wrong_pin"
+    assert call("lock.unlock", pin="2468")["result"]["locked"] is False
+    assert "result" in call("records.list", kind="employees")
+    # a fresh start with a PIN set starts locked
+    d2 = Dispatcher(tmp_path)
+    assert d2.handle({"id": 1, "method": "auth.status", "params": {}})["result"]["locked"] is True
+    assert call("lock.clear", current="0000")["error"]["code"] == "wrong_pin"
+    assert call("lock.clear", current="2468")["result"]["enabled"] is False

@@ -14,6 +14,7 @@ import { openPath, pickFiles } from "../lib/files";
 import { errorText, useI18n, type Key, type Lang } from "../lib/i18n";
 import { useJob } from "../lib/job";
 import { useNav, type NavPosition, type NavSize } from "../lib/navprefs";
+import { notifyEnabled, sendNotification, setNotifyEnabled } from "../lib/notify";
 import { GROUPS, PAGES } from "../lib/pages";
 import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
@@ -21,7 +22,7 @@ import { useTheme, type Accent, type Backdrop, type Density, type Motion, type N
 import { useAsync } from "../lib/useAsync";
 import { cn, fmtBytes, fmtDateTime } from "../lib/utils";
 
-type Sec = "appearance" | "nav" | "language" | "data" | "rules" | "templates" | "about";
+type Sec = "appearance" | "nav" | "language" | "security" | "data" | "rules" | "templates" | "about";
 
 export default function Settings({ route }: { route: string[] }) {
   const { t } = useI18n();
@@ -29,6 +30,7 @@ export default function Settings({ route }: { route: string[] }) {
   const admin = can("admin", "write");
   const secs: { id: Sec; label: Key }[] = [
     { id: "appearance", label: "set.appearance" }, { id: "nav", label: "set.nav" }, { id: "language", label: "set.language" },
+    { id: "security", label: "set.security" },
     ...(can("admin") ? [{ id: "data" as Sec, label: "set.data" as Key }] : []),
     ...(admin ? [{ id: "rules" as Sec, label: "set.rules" as Key }, { id: "templates" as Sec, label: "set.templates" as Key }] : []),
     { id: "about", label: "set.about" },
@@ -50,6 +52,7 @@ export default function Settings({ route }: { route: string[] }) {
           {sec === "language" && <Language />}
           {sec === "data" && <Data />}
           {sec === "rules" && <Rules />}
+          {sec === "security" && <Security />}
           {sec === "templates" && <Templates />}
           {sec === "about" && <About />}
         </div>
@@ -194,6 +197,81 @@ function NavSettings() {
   );
 }
 
+function Security() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { refresh, can } = useSession();
+  const [notify, setNotify] = useState(notifyEnabled());
+  const { data: st, setData: setSt } = useAsync<any>(() => call("lock.status"), []);
+  const [form, setForm] = useState<null | "set" | "change" | "clear">(null);
+  const [cur, setCur] = useState("");
+  const [pin, setPin] = useState("");
+  const [pin2, setPin2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
+  const done = async (s: any, msg: string) => { setSt(s); setForm(null); setCur(""); setPin(""); setPin2(""); await refresh(); toast.success(msg); };
+  const submit = async () => {
+    if (form !== "clear" && pin !== pin2) { toast.error(t("lock.mismatch")); return; }
+    setBusy(true);
+    try {
+      if (form === "clear") await done(await call("lock.clear", { current: cur }), t("lock.cleared"));
+      else await done(await call("lock.set", { pin, current: form === "change" ? cur : undefined }), t("lock.saved"));
+    } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
+  };
+  const pinInput = (v: string, set: (v: string) => void, label: string, auto = false) => (
+    <Field label={label}><Input type="password" inputMode="numeric" autoComplete="off" dir="ltr" className="w-40 tracking-[.4em]" autoFocus={auto}
+      value={v} onChange={(e) => set(digits(e.target.value))} onKeyDown={(e) => e.key === "Enter" && void submit()} /></Field>
+  );
+  return (
+    <>
+      <Card>
+        <CardHeader title={t("set.notify")} description={t("set.notifyHint")} />
+        <Row label={t("set.notify")}>
+          <div className="flex items-center gap-3">
+            <Button size="sm" variant="ghost" onClick={() => void sendNotification("UniStaff", t("set.notifyTestText"))}>{t("set.notifyTest")}</Button>
+            <Switch checked={notify} onChange={(v) => { setNotify(v); setNotifyEnabled(v); }} />
+          </div>
+        </Row>
+      </Card>
+      <Card>
+        <CardHeader title={t("lock.title")} description={t("lock.hint")} />
+        <Row label={t("lock.state")}>
+          {st?.enabled ? (
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-success-soft px-2.5 py-1 text-[12px] text-success">{t("lock.on")}</span>
+              {can("admin", "write") && <><Button size="sm" onClick={() => setForm("change")}>{t("lock.change")}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setForm("clear")}>{t("lock.remove")}</Button></>}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] text-muted">{t("lock.off")}</span>
+              {can("admin", "write") && <Button size="sm" variant="primary" onClick={() => setForm("set")}>{t("lock.setup")}</Button>}
+            </div>
+          )}
+        </Row>
+        {st?.enabled && (
+          <Row label={t("lock.idle")}>
+            <Select value={String(st.idleMinutes)} onChange={async (v) => { try { setSt(await call("lock.settings", { idleMinutes: Number(v) })); await refresh(); } catch (e) { toast.error(errorText(t, e)); } }}
+              options={[0, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m ? t("lock.minutes", { n: m }) : t("lock.never") }))} />
+          </Row>
+        )}
+        {form && (
+          <div className="u-fade-up flex flex-wrap items-end gap-3 border-t border-border bg-surface-2/40 px-5 py-4">
+            {form !== "set" && pinInput(cur, setCur, t("lock.current"), true)}
+            {form !== "clear" && <>{pinInput(pin, setPin, t("lock.new"), form === "set")}{pinInput(pin2, setPin2, t("lock.repeat"))}</>}
+            <div className="ms-auto flex gap-2">
+              <Button onClick={() => setForm(null)}>{t("a.cancel")}</Button>
+              <Button variant={form === "clear" ? "danger" : "primary"} loading={busy}
+                disabled={form === "clear" ? cur.length < 4 : pin.length < 4 || pin2.length < 4 || (form === "change" && cur.length < 4)}
+                onClick={() => void submit()}>{form === "clear" ? t("lock.remove") : t("a.save")}</Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
 function Language() {
   const { t, lang, setLang } = useI18n();
   return (
@@ -289,6 +367,7 @@ const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
   { title: "set.sec.alerts", fields: [
     { path: ["alerts", "promotionDays"], label: "set.r.promotionDays", kind: "num" }, { path: ["alerts", "contractDays"], label: "set.r.contractDays", kind: "num" },
     { path: ["alerts", "assignmentDays"], label: "set.r.assignmentDays", kind: "num" }, { path: ["alerts", "retirementDays"], label: "set.r.retirementDays", kind: "num" },
+    { path: ["alerts", "paperDays"], label: "set.r.paperDays", kind: "num" }, { path: ["alerts", "payrollDay"], label: "set.r.payrollDay", kind: "num" },
   ] },
   { title: "set.sec.year", fields: [
     { path: ["adminYear", "year"], label: "set.r.year", kind: "num" }, { path: ["adminYear", "startMonth"], label: "set.r.startMonth", kind: "num" },

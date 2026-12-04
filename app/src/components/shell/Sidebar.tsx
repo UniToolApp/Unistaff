@@ -1,4 +1,4 @@
-import { CircleArrowDown, Eye, EyeOff, Moon, Pin, Search, Sun } from "lucide-react";
+import { CircleArrowDown, Eye, EyeOff, Lock, Moon, Pin, Search, Sun } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { offsetWithin, useFlip, useLongPress, useSortable } from "../../lib/arrange";
 import { useI18n, type Key } from "../../lib/i18n";
@@ -6,6 +6,7 @@ import { useNav, type NavPosition } from "../../lib/navprefs";
 import { GROUPS, KIND_PAGE, PAGES, type Group, type PageDef } from "../../lib/pages";
 import { navigate } from "../../lib/router";
 import { useSession } from "../../lib/session";
+import { useLock } from "../../lib/lock";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { Kbd } from "../ui/input";
@@ -93,6 +94,19 @@ function ThemeToggle({ className }: { className?: string }) {
     <button aria-label={t("theme.toggle")} title={t("theme.toggle")} onClick={() => set({ theme: dark ? "light" : "dark" })}
       className={cn("u-press grid size-9 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong [&_svg]:size-[18px]", className)}>
       {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+}
+
+function LockButton({ className }: { className?: string }) {
+  const { pin } = useSession();
+  const lock = useLock();
+  const { t } = useI18n();
+  if (!pin) return null;
+  return (
+    <button aria-label={t("lock.now")} title={`${t("lock.now")} (Ctrl+L)`} onClick={() => void lock()}
+      className={cn("u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong [&_svg]:size-[18px]", className)}>
+      <Lock />
     </button>
   );
 }
@@ -199,6 +213,7 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
         )}
         <button title={`${t("sc.search")} (Ctrl+K)`} aria-label={t("sc.search")} onClick={onSearch}
           className="u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong"><Search className="size-[18px]" /></button>
+        <LockButton />
         <ThemeToggle />
       </div>
       {!rtl && controls}
@@ -313,6 +328,7 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
       </div>
       <div className={cn("flex shrink-0 items-center gap-1 border-t border-white/10 py-2", narrow ? "flex-col px-1" : "px-3")}>
         <ThemeToggle />
+        <LockButton />
         <ArrangeDone />
         {!narrow && <span className="ms-auto text-[11px] text-sidebar-muted" dir="ltr">v{version}</span>}
       </div>

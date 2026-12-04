@@ -70,7 +70,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
 // ----------------------------------------------------------------------------- shortcuts
 export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const rows: [string, Key][] = [["Ctrl + K", "sc.search"], ["?", "sc.help"], ["F11", "sc.focus"], ["Esc", "sc.close"], ["Alt + ← / →", "sc.back"],
+  const rows: [string, Key][] = [["Ctrl + K", "sc.search"], ["Ctrl + L", "sc.lock"], ["?", "sc.help"], ["F11", "sc.focus"], ["Esc", "sc.close"], ["Alt + ← / →", "sc.back"],
     ["Ctrl + Z / Ctrl + Y", "sc.undo"], ["Ctrl + + / − / 0", "sc.zoom"], ["Ctrl + N", "sc.new"], ["↑ ↓ Enter Space Delete", "sc.grid"]];
   return (
     <Dialog open={open} onClose={onClose} title={t("sc.title")} width={460}>
@@ -114,7 +114,7 @@ export function EngineDown({ detail, onRestarted }: { detail: string; onRestarte
 }
 
 // ----------------------------------------------------------------------------- gestures: two-finger swipe, Alt+arrows, zoom, F11, ?
-export function Gestures({ onPalette, onHelp }: { onPalette: () => void; onHelp: () => void }) {
+export function Gestures({ onPalette, onHelp, onLock }: { onPalette: () => void; onHelp: () => void; onLock?: () => void }) {
   const nav = useNav();
   const { look, set } = useTheme();
   const [swipe, setSwipe] = useState<{ dir: "back" | "fwd"; p: number } | null>(null);
@@ -129,6 +129,7 @@ export function Gestures({ onPalette, onHelp }: { onPalette: () => void; onHelp:
       const tgt = e.target as HTMLElement;
       const typing = tgt.closest("input, textarea, [contenteditable]");
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); onPalette(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l" && onLock) { e.preventDefault(); onLock(); return; }
       if (e.key === "F11") { e.preventDefault(); nav.setFocus(!nav.focus); return; }
       if (e.key === "Escape") { if (nav.arranging) nav.setArranging(false); else if (nav.focus && !document.querySelector("dialog[open]")) nav.setFocus(false); }
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const isBack = (e.key === "ArrowLeft") !== rtl; if (isBack) back(); else forward(); return; }

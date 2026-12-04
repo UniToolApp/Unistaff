@@ -84,6 +84,7 @@ class Ctx:
     user: dict | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
     job_lock: threading.Lock = field(default_factory=threading.Lock)
+    pin_locked: bool = False  # optional PIN lock: only public and lock.* methods run while locked
 
     @property
     def username(self) -> str:
@@ -133,11 +134,15 @@ class Dispatcher:
         from .. import services  # noqa: F401
         from ..services import auth
         auth.ensure_bootstrap(self.ctx)
+        from ..services.lock import pin_enabled
+        self.ctx.pin_locked = pin_enabled(self.ctx)
 
     def call(self, method: str, params: dict | None) -> Any:
         m = METHODS.get(method)
         if not m:
             raise ServiceError("unknown_method", f"Unknown method {method}")
+        if self.ctx.pin_locked and not m.public and not method.startswith("lock."):
+            raise ServiceError("locked", "UniStaff is locked")
         if not m.public and not self.ctx.user:
             from ..services.auth import local_owner
             local_owner(self.ctx)  # single local user: no sign-in

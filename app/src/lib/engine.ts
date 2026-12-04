@@ -32,7 +32,7 @@ export async function call<T = any>(method: string, params: Record<string, unkno
   }
   if (reply && reply.error) {
     const err = reply.error;
-    if (err.code === "auth_required") authListeners.forEach((l) => l());
+    if (err.code === "auth_required" || err.code === "locked") authListeners.forEach((l) => l());
     throw new EngineError(err.code, err.message, err.data);
   }
   return (reply?.result ?? reply) as T;

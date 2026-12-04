@@ -114,6 +114,8 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .u-stagger > *:nth-child(7) { animation-delay: 180ms; } .u-stagger > *:nth-child(8) { animation-delay: 210ms; }
 .u-stagger > *:nth-child(9) { animation-delay: 240ms; } .u-stagger > *:nth-child(10) { animation-delay: 270ms; }
 .u-stagger > *:nth-child(n + 11) { animation-delay: 300ms; }
+.u-shake { animation: u-shake 420ms cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes u-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
 .u-scan-beam { position: absolute; inset-inline: 0; height: 38%; top: -38%;
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 22%, transparent) 70%, var(--accent) 98%, transparent);
   animation: u-scan-beam 1.6s cubic-bezier(.45,0,.55,1) infinite; }

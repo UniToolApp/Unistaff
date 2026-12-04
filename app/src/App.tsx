@@ -9,6 +9,9 @@ import { TooltipLayer } from "./components/ui/tooltip";
 import { api, onEngineState } from "./lib/engine";
 import { useI18n } from "./lib/i18n";
 import { useNav } from "./lib/navprefs";
+import { useNotifier } from "./lib/notify";
+import { useIdleLock, useLock } from "./lib/lock";
+import { LockScreen } from "./components/shell/LockScreen";
 import { pageDef } from "./lib/pages";
 import { navigate, useRoute } from "./lib/router";
 import { useSession } from "./lib/session";
@@ -46,6 +49,7 @@ export default function App() {
   useEffect(() => { if (session.ready || down) hideSplash(); }, [session.ready, down]);
   if (down) return <><TitleBar version={version} /><EngineDown detail={down} onRestarted={() => { setDown(null); void session.refresh(); }} /></>;
   if (!session.ready) return null;
+  if (session.locked) return <><TitleBar version={version} /><LockScreen /></>;
   if (!session.user) return null; // the engine signs in the single local user by itself
   return <Shell version={version} />;
 }
@@ -53,7 +57,8 @@ export default function App() {
 function Shell({ version }: { version: string }) {
   const route = useRoute();
   const nav = useNav();
-  const { can } = useSession();
+  const session = useSession();
+  const { can } = session;
   const { t } = useI18n();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
@@ -61,6 +66,9 @@ function Shell({ version }: { version: string }) {
   const upd = useUpdateState();
   const [hideBanner, setHideBanner] = useState(false);
   useAutoUpdateCheck();
+  useNotifier();
+  useIdleLock();
+  const lockNow = useLock();
   const page = route[0] || "dashboard";
   const def = pageDef(page);
   const allowed = !def || can(def.perm);
@@ -103,7 +111,7 @@ function Shell({ version }: { version: string }) {
           </div>
         </main>
       </div>
-      <Gestures onPalette={() => setPalette(true)} onHelp={() => setHelp(true)} />
+      <Gestures onPalette={() => setPalette(true)} onHelp={() => setHelp(true)} onLock={session.pin ? () => void lockNow() : undefined} />
       <Palette open={palette} onClose={() => setPalette(false)} />
       <Shortcuts open={help} onClose={() => setHelp(false)} />
     </div>

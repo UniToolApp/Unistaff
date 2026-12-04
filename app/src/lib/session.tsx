@@ -9,6 +9,8 @@ export interface KindDef { name: string; group: "hr" | "finance"; title: string;
 
 interface Session {
   ready: boolean;
+  locked: boolean;
+  pin: boolean;
   needsSetup: boolean;
   user: User | null;
   perms: Record<string, "read" | "write" | undefined>;
@@ -21,12 +23,12 @@ interface Session {
 const Ctx = createContext<Session>(null!);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [st, setSt] = useState<{ ready: boolean; needsSetup: boolean; user: User | null; perms: any }>({ ready: false, needsSetup: false, user: null, perms: {} });
+  const [st, setSt] = useState<{ ready: boolean; needsSetup: boolean; user: User | null; perms: any; locked: boolean; pin: boolean }>({ ready: false, needsSetup: false, user: null, perms: {}, locked: false, pin: false });
   const [schema, setSchema] = useState<Record<string, KindDef>>({});
-  const setStatus = useCallback((s: any) => setSt({ ready: true, needsSetup: s.needsSetup, user: s.user, perms: s.permissions || {} }), []);
+  const setStatus = useCallback((s: any) => setSt({ ready: true, needsSetup: s.needsSetup, user: s.user, perms: s.permissions || {}, locked: !!s.locked, pin: !!s.pin }), []);
   const refresh = useCallback(async () => {
-    const [s, sc] = await Promise.all([api.authStatus(), api.schema()]);
-    setSchema(sc);
+    const s = await api.authStatus();
+    if (!s.locked) setSchema(await api.schema());
     setStatus(s);
   }, [setStatus]);
   useEffect(() => { refresh().catch(() => setSt((x) => ({ ...x, ready: true }))); }, [refresh]);

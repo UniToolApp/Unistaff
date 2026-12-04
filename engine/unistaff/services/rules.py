@@ -63,7 +63,7 @@ DEFAULTS: dict = {
         "weekend": [4, 5],           # Python weekday numbers: 4 = Friday, 5 = Saturday
         "noPunchIsAbsent": True,     # a work day with no punch is an absence
     },
-    "alerts": {"promotionDays": 30, "contractDays": 30, "assignmentDays": 30, "retirementDays": 180},
+    "alerts": {"promotionDays": 30, "contractDays": 30, "assignmentDays": 30, "retirementDays": 180, "payrollDay": 25, "paperDays": 30},
     "adminYear": {"startMonth": 1, "year": date.today().year},
     "org": {"name": "", "department": "", "parent": ""},
 }

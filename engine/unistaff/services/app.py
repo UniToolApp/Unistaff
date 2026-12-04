@@ -97,6 +97,55 @@ def dashboard(ctx: Ctx) -> dict:
     return out
 
 
+@rpc("app.notifications", unlocked=True)
+def notifications(ctx: Ctx) -> list[dict]:
+    """Things worth a system notification. Each has a stable key so the app shows it once."""
+    db = ctx.db
+    rules = get_rules(ctx)
+    al = rules["alerts"]
+    t = date.today()
+    today, month = t.isoformat(), t.strftime("%Y-%m")
+    out: list[dict] = []
+    add = lambda key, code, page, rid=None, **p: out.append({"key": key, "code": code, "page": page, "id": rid, "params": p})  # noqa: E731
+    if ctx.can("hr"):
+        a, b = _soon(int(al["assignmentDays"]))
+        for r in db.q("SELECT a.id, a.role, a.end_date, e.full_name FROM assignments a JOIN employees e ON e.id=a.employee_id "
+                      "WHERE a.deleted_at IS NULL AND a.end_date BETWEEN ? AND ?", (a, b)):
+            add(f"asg:{r['id']}:{r['end_date']}", "assignmentEnding", "assignments", r["id"], name=r["full_name"], role=r["role"], date=r["end_date"])
+        a, b = _soon(int(al["contractDays"]))
+        for r in db.q("SELECT id, full_name, contract_end FROM employees WHERE deleted_at IS NULL AND status='active' AND contract_end BETWEEN ? AND ?",
+                      (a, b)):
+            add(f"con:{r['id']}:{r['contract_end']}", "contractEnding", "employees", r["id"], name=r["full_name"], date=r["contract_end"])
+        a, b = _soon(int(al.get("paperDays") or 30))
+        for r in db.q("SELECT p.id, p.paper_type, p.expiry_date, p.employee_id, e.full_name FROM personal_docs p JOIN employees e ON e.id=p.employee_id "
+                      "WHERE p.deleted_at IS NULL AND p.expiry_date BETWEEN ? AND ?", (a, b)):
+            add(f"pap:{r['id']}:{r['expiry_date']}", "paperExpiring", "employees", r["employee_id"], name=r["full_name"], paper=r["paper_type"],
+                date=r["expiry_date"])
+        lim = t + timedelta(days=int(al["promotionDays"]))
+        for e in db.q("SELECT * FROM employees WHERE deleted_at IS NULL AND status='active'"):
+            c = career_for(ctx, e, rules)
+            for kind in ("bonus", "promotion"):
+                d = c["nextBonus" if kind == "bonus" else "nextPromotion"]
+                if d and date.fromisoformat(d) <= lim:
+                    add(f"car:{e['id']}:{kind}:{d}", "bonusDue" if kind == "bonus" else "promotionDue", "career", None, name=e["full_name"], date=d)
+        for r in db.q("SELECT id, title, due_date FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress') AND due_date<=?", (today,)):
+            add(f"tsk:{r['id']}:{r['due_date']}", "taskDue", "tasks", r["id"], title=r["title"], date=r["due_date"])
+        n = db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='pending'")
+        if n:
+            add(f"lv:{today}", "leavesPending", "leaves", None, n=n)
+    if ctx.can("finance"):
+        run = db.one("SELECT status FROM payroll_runs WHERE month=?", (month,))
+        if t.day >= int(al.get("payrollDay") or 25) and (not run or run["status"] != "approved"):
+            add(f"pay:{month}:{run['status'] if run else 'none'}", "payrollDue" if not run else "payrollDraft", "payroll", None, month=month)
+        rows = db.q("SELECT a.id, a.amount, a.installment, (SELECT COALESCE(SUM(p.amount),0) FROM advance_payments p WHERE p.advance_id=a.id "
+                    "AND p.deleted_at IS NULL) paid FROM advances a WHERE a.deleted_at IS NULL AND COALESCE(a.start_month,'')<=?", (month,))
+        due = [r for r in rows if float(r["amount"]) - float(r["paid"]) > 0.001]
+        if due:
+            total = sum(min(float(r["installment"]), float(r["amount"]) - float(r["paid"])) for r in due)
+            add(f"adv:{month}", "advancesDue", "advances", None, n=len(due), total=round(total), month=month)
+    return out
+
+
 @rpc("app.navBadges", unlocked=True)
 def nav_badges(ctx: Ctx) -> dict:
     db = ctx.db
