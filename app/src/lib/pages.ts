@@ -30,6 +30,10 @@ export const PAGES: PageDef[] = [
 export const GROUPS: Group[] = ["main", "affairs", "career", "finance", "work", "system"];
 export const pageDef = (id: string) => PAGES.find((p) => p.id === id);
 
+/** Link to a record; official papers live inside their employee's file. */
+export const recordHref = (kind: string, id: number, employeeId?: number | null) =>
+  kind === "personal_docs" && employeeId ? `#/employees/${employeeId}` : `#/${KIND_PAGE[kind] ?? kind}/${id}`;
+
 /** Which page shows a record of a kind. */
 export const KIND_PAGE: Record<string, string> = {
   employees: "employees", documents: "documents", assignments: "assignments", leaves: "leaves", attendance: "attendance",

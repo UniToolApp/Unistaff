@@ -409,6 +409,14 @@ def employee_file_pdf(ctx: Ctx, emp_id: int, out: Path, lang: str) -> None:
                  "start_date", "department", "division", "unit", "employment_type", "status", "shift", "nominal_salary", "evening_salary",
                  "last_bonus_date", "last_promotion_date", "contract_end", "retirement_date"]
     pairs = [(label(k, lang), fmt(k, e.get(k), lang)) for k in info_keys if e.get(k) not in (None, "")]
+    from .employees import _photo_path
+    ph = _photo_path(ctx, emp_id)
+    if ph.exists():
+        from reportlab.lib.units import mm
+        from reportlab.platypus import Image as RLImage
+        img = RLImage(str(ph), 30 * mm, 30 * mm)
+        img.hAlign = "RIGHT" if lang == "ar" else "LEFT"
+        blocks.append(img)
     half = (len(pairs) + 1) // 2
     grid = [[a[0], a[1], *(pairs[half + i] if half + i < len(pairs) else ("", ""))] for i, a in enumerate(pairs[:half])]
     blocks.append("البيانات الشخصية والوظيفية" if lang == "ar" else "Personal and job details")

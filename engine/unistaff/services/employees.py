@@ -35,6 +35,7 @@ def profile(ctx: Ctx, id: int) -> dict:
     timeline.sort(key=lambda x: x["date"] or "", reverse=True)
     out = {"employee": emp, "career": career_for(ctx, emp), "timeline": timeline, "counts": counts}
     out["leave"] = balance_for(ctx, id)
+    out["photo"] = photo_data(ctx, id)
     if ctx.can("finance"):
         from .payroll import compute_employee, history
         from datetime import date
@@ -42,6 +43,48 @@ def profile(ctx: Ctx, id: int) -> dict:
         out["payrollHistory"] = history(ctx, id)[:24]
         out["salaryLog"] = ctx.db.q("SELECT * FROM salary_log WHERE employee_id=? ORDER BY id DESC LIMIT 50", (id,))
     return out
+
+
+# ------------------------------------------------------------------ photo
+def _photo_path(ctx: Ctx, id: int) -> Path:
+    return ctx.data_dir / "files" / "photos" / f"{int(id)}.jpg"
+
+
+def photo_data(ctx: Ctx, id: int) -> str | None:
+    p = _photo_path(ctx, id)
+    return "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode() if p.exists() else None
+
+
+@rpc("employees.setPhoto", perm=("hr", "write"))
+def set_photo(ctx: Ctx, id: int, data: str | None = None, path: str | None = None) -> str | None:
+    """Store the employee's photo as a square JPEG (from image data or a file on disk)."""
+    from PIL import Image, ImageOps
+    if not ctx.db.val("SELECT 1 FROM employees WHERE id=?", (id,)):
+        raise ServiceError("not_found", "Employee not found")
+    if path:
+        if not Path(path).is_file():
+            raise ServiceError("not_found", "File not found")
+        raw = Path(path).read_bytes()
+    else:
+        raw = base64.b64decode((data or "").split(",", 1)[-1])
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im = ImageOps.fit(im, (480, 480), Image.Resampling.LANCZOS)
+            dest = _photo_path(ctx, id)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            im.save(dest, "JPEG", quality=88)
+    except (OSError, ValueError):
+        raise ServiceError("unsupported_file", "This image could not be read") from None
+    audit(ctx, "photo", "employees", id, "photo")
+    return photo_data(ctx, id)
+
+
+@rpc("employees.removePhoto", perm=("hr", "write"))
+def remove_photo(ctx: Ctx, id: int) -> bool:
+    _photo_path(ctx, id).unlink(missing_ok=True)
+    audit(ctx, "photo_remove", "employees", id, "photo")
+    return True
 
 
 # ------------------------------------------------------------------ import

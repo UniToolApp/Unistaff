@@ -124,4 +124,5 @@ def search(ctx: Ctx, q: str = "", entity: str = "", limit: int = 200) -> list[di
     if entity:
         where.append("a.entity=?")
         args.append(entity)
-    return ctx.db.q(f"SELECT a.* FROM attachments a WHERE {' AND '.join(where)} ORDER BY a.id DESC LIMIT ?", args + [limit])
+    return ctx.db.q("SELECT a.*, CASE WHEN a.entity='personal_docs' THEN (SELECT employee_id FROM personal_docs p WHERE p.id=a.entity_id) END owner_employee "
+                    f"FROM attachments a WHERE {' AND '.join(where)} ORDER BY a.id DESC LIMIT ?", args + [limit])

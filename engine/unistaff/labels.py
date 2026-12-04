@@ -39,6 +39,9 @@ FIELDS: dict[str, tuple[str, str]] = {
     "deductions": ("الاستقطاعات", "Deductions"), "net": ("الصافي", "Net"), "employee_name": ("الموظف", "Employee"), "n": ("العدد", "Count"),
     "k": ("البند", "Item"), "state": ("الحالة", "State"), "entitled": ("المستحق", "Entitled"), "used": ("المستخدم", "Used"),
     "pending": ("المعلق", "Pending"),
+    "paper_type": ("نوع المستمسك", "Paper"), "paper_no": ("الرقم", "Number"), "issue_date": ("تاريخ الإصدار", "Issue date"),
+    "expiry_date": ("تاريخ النفاذ", "Expiry date"), "fingerprint_id": ("رقم البصمة", "Fingerprint ID"),
+    "check_in": ("وقت الحضور", "Check-in"), "check_out": ("وقت الانصراف", "Check-out"),
 }
 
 OPTIONS: dict[str, tuple[str, str]] = {
@@ -73,6 +76,13 @@ OPTIONS: dict[str, tuple[str, str]] = {
     "open": ("مفتوحة", "Open"), "in_progress": ("قيد التنفيذ", "In progress"), "done": ("منجزة", "Done"), "cancelled": ("ملغاة", "Cancelled"),
     "allowance": ("مخصصات", "Allowance"), "reward": ("مكافأة", "Reward"), "deduction": ("استقطاع", "Deduction"),
     "ended": ("منتهي", "Ended"),
+    "appointment_order": ("أمر التعيين", "Appointment order"), "start_order": ("أمر المباشرة", "Start-of-work order"),
+    "national_card": ("البطاقة الوطنية الموحدة", "National ID card"), "civil_id": ("هوية الأحوال المدنية", "Civil ID"),
+    "nationality_cert": ("شهادة الجنسية", "Nationality certificate"), "residence_card": ("بطاقة السكن", "Residence card"),
+    "ration_card": ("البطاقة التموينية", "Ration card"), "passport": ("جواز السفر", "Passport"),
+    "degree_cert": ("وثيقة التخرج", "Degree certificate"), "marriage_contract": ("عقد الزواج", "Marriage contract"),
+    "birth_cert": ("شهادة الميلاد", "Birth certificate"), "medical_report": ("تقرير طبي", "Medical report"),
+    "cv": ("السيرة الذاتية", "CV"), "other_paper": ("مستمسك آخر", "Other paper"),
 }
 
 KIND_TITLES: dict[str, tuple[str, str]] = {
@@ -82,6 +92,7 @@ KIND_TITLES: dict[str, tuple[str, str]] = {
     "evaluations": ("تقييم الأداء", "Evaluations"), "contracts": ("العقود", "Contracts"), "retirements": ("التقاعد", "Retirement"),
     "assets": ("العهد", "Assets"), "tasks": ("المهام", "Tasks"), "payroll_items": ("المخصصات والاستقطاعات", "Payroll items"),
     "advances": ("السلف", "Advances"), "advance_payments": ("أقساط السلف", "Advance payments"),
+    "personal_docs": ("المستمسكات الرسمية", "Official papers"),
 }
 
 

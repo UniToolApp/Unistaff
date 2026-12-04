@@ -1,4 +1,4 @@
-import { FileImage, FileText, Paperclip, Trash, Upload } from "lucide-react";
+import { FileImage, FileText, Paperclip, ScanLine, Trash, Upload } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, call } from "../../lib/engine";
 import { addFiles, openAttachment, pickFiles, type Picked } from "../../lib/files";
@@ -12,6 +12,7 @@ import { useConfirm } from "../ui/dialog";
 import { Dialog } from "../ui/dialog";
 import { useToast } from "../ui/toast";
 import { FieldInput, resetSuggestions, useSuggestions } from "./fields";
+import { ScanDialog } from "./ScanDialog";
 
 export const NEW_KEYS: Partial<Record<string, Key>> = {
   employees: "emp.new", documents: "doc.new", assignments: "asg.new", leaves: "lv.new", attendance: "att.new", recognition: "rec.new",
@@ -136,12 +137,13 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
   );
 }
 
-export function Attachments({ entity, entityId, queued, setQueued, writable, compact }: {
-  entity: string; entityId: number | null; queued?: Picked[]; setQueued?: (f: Picked[]) => void; writable: boolean; compact?: boolean;
+export function Attachments({ entity, entityId, queued, setQueued, writable, compact, scanName, bare }: {
+  entity: string; entityId: number | null; queued?: Picked[]; setQueued?: (f: Picked[]) => void; writable: boolean; compact?: boolean; scanName?: string; bare?: boolean;
 }) {
   const { t } = useI18n();
   const toast = useToast();
   const [files, setFiles] = useState<any[]>([]);
+  const [scan, setScan] = useState(false);
   const load = useCallback(() => { if (entityId) call<any[]>("files.list", { entity, entity_id: entityId }).then(setFiles).catch(() => undefined); else setFiles([]); }, [entity, entityId]);
   useEffect(load, [load]);
   const add = async (picked: Picked[]) => {
@@ -155,9 +157,10 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
   const all = [...files.map((f) => ({ ...f, saved: true })), ...(queued ?? []).map((q, i) => ({ id: -1 - i, file_name: q.name, size: 0, saved: false }))];
   return (
     <div>
-      <div className="mb-2 flex items-center gap-2">
-        <Paperclip className="size-4 text-muted" />
-        <span className="flex-1 text-[13px] font-semibold">{t("c.files")}</span>
+      <div className="mb-2 flex items-center gap-1">
+        {!bare && <><Paperclip className="me-1 size-4 text-muted" /><span className="flex-1 text-[13px] font-semibold">{t("c.files")}</span></>}
+        {bare && <span className="flex-1" />}
+        {writable && <Button size="sm" variant="ghost" onClick={() => setScan(true)}><ScanLine />{t("scan.button")}</Button>}
         {writable && <Button size="sm" variant="ghost" onClick={async () => add(await pickFiles({ extensions: ["pdf", "png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp", "doc", "docx", "xls", "xlsx"] }))}><Upload />{t("a.attach")}</Button>}
       </div>
       {all.length === 0 ? (
@@ -184,6 +187,7 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
           })}
         </div>
       )}
+      {writable && <ScanDialog open={scan} onClose={() => setScan(false)} name={scanName} onDone={(f) => add([f])} />}
     </div>
   );
 }

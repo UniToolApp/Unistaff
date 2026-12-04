@@ -10,7 +10,7 @@ import { Select } from "../components/ui/select";
 import { call } from "../lib/engine";
 import { openAttachment } from "../lib/files";
 import { useI18n } from "../lib/i18n";
-import { KIND_PAGE } from "../lib/pages";
+import { recordHref } from "../lib/pages";
 import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
 import { useAsync } from "../lib/useAsync";
@@ -68,7 +68,7 @@ function SearchAll() {
               <ul className="divide-y divide-border">
                 {rows.map((r) => (
                   <li key={r.id}>
-                    <a href={`#/${KIND_PAGE[k] ?? k}/${r.id}`} className="flex items-center gap-4 px-5 py-2.5 text-[13px] transition-colors hover:bg-surface-2/60">
+                    <a href={recordHref(k, r.id, r.employee_id)} className="flex items-center gap-4 px-5 py-2.5 text-[13px] transition-colors hover:bg-surface-2/60">
                       <span className="w-28 shrink-0 text-[12px] tabular text-muted">{r.date ? fmtDate(r.date, lang) : "—"}</span>
                       <span className="min-w-0 flex-1 truncate">{to(r.title) || r.title}</span>
                       {r.doc_no && <span className="text-[12px] text-muted" dir="ltr">#{r.doc_no}</span>}
@@ -102,7 +102,7 @@ function Files() {
               <li key={f.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
                 <Paperclip className="size-4 shrink-0 text-muted" />
                 <button className="min-w-0 flex-1 truncate text-start hover:text-accent" dir="auto" onClick={() => void openAttachment(f.id)}>{f.file_name}</button>
-                <a href={`#/${KIND_PAGE[f.entity] ?? f.entity}/${f.entity_id}`} className="text-[12.5px] text-muted hover:text-accent">{tk(f.entity)}</a>
+                <a href={recordHref(f.entity, f.entity_id, f.owner_employee)} className="text-[12.5px] text-muted hover:text-accent">{tk(f.entity)}</a>
                 <span className="w-20 text-end text-[12px] text-muted" dir="ltr">{fmtBytes(f.size)}</span>
                 <span className="w-28 text-end text-[12px] text-muted">{fmtDate(f.added_at, lang)}</span>
               </li>

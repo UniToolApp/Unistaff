@@ -270,3 +270,33 @@ def test_rule_toggles_custom_rules_and_hours(c):
     # salary scale off: nominal salary is not filled from the scale
     c("rules.save", rules={"payroll": {"enabled": {"salaryScale": False}}})
     assert emp(c, full_name="حسن")["nominal_salary"] is None
+
+
+def test_scan_papers_and_photo(c, monkeypatch):
+    import base64, io
+    from PIL import Image
+    monkeypatch.setenv("UNISTAFF_FAKE_SCANNER", "1")
+    e = emp(c)
+    dev = c("scan.devices")[0]
+    job = c("scan.acquire", device=dev["id"], source="feeder", dpi=100)
+    import time
+    for _ in range(100):
+        st = c("job.status", id=job["id"])
+        if st["status"] != "running":
+            break
+        time.sleep(0.05)
+    pages = st["result"]["pages"]
+    assert len(pages) == 3 and pages[0]["thumb"].startswith("data:image/jpeg")
+    doc = c("records.save", kind="personal_docs", record={"employee_id": e["id"], "paper_type": "national_card", "paper_no": "123"})
+    pdf = c("scan.build", pages=[{"id": p["id"], "rotate": 90 if i == 1 else 0} for i, p in enumerate(pages)], name="البطاقة")
+    assert pdf["name"] == "البطاقة.pdf" and base64.b64decode(pdf["data"])[:4] == b"%PDF"
+    c("files.addData", entity="personal_docs", entity_id=doc["id"], name=pdf["name"], data=pdf["data"])
+    assert c("files.list", entity="personal_docs", entity_id=doc["id"])[0]["file_name"] == "البطاقة.pdf"
+    assert c.err("scan.build", pages=[{"id": pages[0]["id"]}])["code"] == "not_found"  # pages are discarded after use
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 600), "red").save(buf, "PNG")
+    url = c("employees.setPhoto", id=e["id"], data=base64.b64encode(buf.getvalue()).decode())
+    assert url.startswith("data:image/jpeg") and c("employees.profile", id=e["id"])["photo"] == url
+    assert c.wait(c("reports.export", name="employee_file", params={"employee_id": e["id"]}, format="pdf", lang="ar"))["status"] == "done"
+    c("employees.removePhoto", id=e["id"])
+    assert c("employees.profile", id=e["id"])["photo"] is None

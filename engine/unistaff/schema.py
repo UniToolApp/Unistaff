@@ -39,6 +39,8 @@ TASK_PRIORITY = ["low", "medium", "high", "urgent"]
 TASK_STATUS = ["open", "in_progress", "done", "cancelled"]
 ITEM_TYPES = ["allowance", "reward", "deduction", "salary_cut"]
 ITEM_SHIFT = ["morning", "evening", "both"]
+PAPER_TYPES = ["appointment_order", "start_order", "national_card", "civil_id", "nationality_cert", "residence_card", "ration_card",
+               "passport", "degree_cert", "marriage_contract", "birth_cert", "medical_report", "cv", "other_paper"]
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,7 @@ _k(Kind(
         F("evening_salary", "money", show_if=("shift", ("evening", "both"))),
         F("last_bonus_date", "date"), F("last_promotion_date", "date"),
         F("contract_end", "date", show_if=("employment_type", ("contract", "daily"))),
+        F("fingerprint_id"),
         F("retirement_date", "date"),
         NOTES,
     ),
@@ -149,6 +152,16 @@ _k(Kind(
     columns=("doc_no", "doc_date", "direction", "doc_type", "subject", "employee_id", "status"),
     search=("doc_no", "subject", "issuer", "recipient", "notes"),
     filters=("direction", "doc_type", "status"),
+))
+
+_k(Kind(
+    "personal_docs", "hr", title="paper_type", date="issue_date",
+    fields=(
+        EMP, F("paper_type", "select", options=o(*PAPER_TYPES), required=True, default="appointment_order"),
+        F("paper_no"), F("issue_date", "date"), F("expiry_date", "date"), F("issuer"), NOTES,
+    ),
+    columns=("employee_id", "paper_type", "paper_no", "issue_date", "expiry_date", "issuer"),
+    search=("paper_no", "issuer", "notes"), filters=("paper_type",),
 ))
 
 _k(Kind(
@@ -180,9 +193,10 @@ _k(Kind(
         EMP, F("kind", "select", options=o(*ATT_KINDS), required=True, default="absence"), F("date", "date", required=True),
         F("days", "int", default=1, show_if=("kind", ("absence", "interruption"))),
         F("minutes", "int", show_if=("kind", ("late",))),
-        F("approved", "bool", default=False), F("shift", "select", options=o(*ITEM_SHIFT), default="both"), DOC, NOTES,
+        F("approved", "bool", default=False), F("shift", "select", options=o(*ITEM_SHIFT), default="both"),
+        F("check_in"), F("check_out"), DOC, NOTES,
     ),
-    columns=("employee_id", "kind", "date", "days", "minutes", "approved"),
+    columns=("employee_id", "kind", "date", "days", "minutes", "check_in", "approved"),
     search=("notes",), filters=("kind",),
 ))
 

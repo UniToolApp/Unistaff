@@ -1,7 +1,9 @@
-import { ArrowLeft, ArrowRight, FileSignature, FolderOpen, Moon, Pencil, Plus, Printer, Sun, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, FileSignature, FolderOpen, ImageUp, Moon, Pencil, Plus, Printer, ScanLine, Sun, Trash, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cell } from "../components/records/fields";
 import { SalaryEditor } from "../components/records/SalaryEditor";
+import { Papers } from "../components/records/Papers";
+import { ScanDialog } from "../components/records/ScanDialog";
 import { KindView } from "../components/records/KindView";
 import { Attachments, NEW_KEYS, RecordForm, visible } from "../components/records/RecordForm";
 import { Badge, toneOf } from "../components/ui/badge";
@@ -19,7 +21,7 @@ import { pickFiles, type Picked } from "../lib/files";
 import { errorText, useI18n, type Key } from "../lib/i18n";
 import { useJob } from "../lib/job";
 import { useNav } from "../lib/navprefs";
-import { KIND_PAGE } from "../lib/pages";
+import { recordHref } from "../lib/pages";
 import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
 import { useAsync } from "../lib/useAsync";
@@ -104,8 +106,10 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
   const job = useJob();
   const nav = useNav();
   const openMenu = useMenu();
+  const toast = useToast();
   const { data: p, loading, reload, error } = useAsync<any>(() => api.profile(id), [id]);
-  const [tab, setTab] = useState<"overview" | "info" | "all" | "finance">("overview");
+  const [tab, setTab] = useState<"overview" | "info" | "papers" | "all" | "finance">("overview");
+  const [photoScan, setPhotoScan] = useState(false);
   const [edit, setEdit] = useState(false);
   const [addKind, setAddKind] = useState<string | null>(null);
   const [tpl, setTpl] = useState(false);
@@ -115,6 +119,9 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
     onName(p.employee.full_name);
     if (nav.prefs.pinLast) nav.setPinned({ kind: "employees", id, title: p.employee.full_name });
   }, [p?.employee?.full_name]); // eslint-disable-line
+  const setPhoto = async (f: Picked) => {
+    try { await call("employees.setPhoto", { id, data: f.data, path: f.path }); reload(); toast.success(t("c.saved")); } catch (er) { toast.error(errorText(t, er)); }
+  };
   if (loading && !p) return <SkeletonRows rows={8} />;
   if (error || !p) return <EmptyState title={errorText(t, error)} action={<Button onClick={() => navigate("employees")}>{t("a.back")}</Button>} />;
   const e = p.employee;
@@ -131,7 +138,14 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
     <>
       <div className="mb-6 flex flex-wrap items-start gap-4 border-b border-border pb-5">
         <Button size="icon" variant="ghost" aria-label={t("a.back")} title={t("a.back")} onClick={() => navigate("employees")}><ArrowBack /></Button>
-        <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-accent-soft font-kufi text-[22px] font-bold text-accent-strong">{e.full_name?.[0]}</div>
+        <Avatar photo={p.photo} name={e.full_name} writable={writable} onMenu={(ev) => openMenu(ev, [
+          { label: t("emp.photo.upload"), icon: ImageUp, run: async () => {
+            const [f] = await pickFiles({ multiple: false, extensions: ["png", "jpg", "jpeg", "webp", "bmp"], name: "Images" });
+            if (f) await setPhoto(f);
+          } },
+          { label: t("emp.photo.scan"), icon: ScanLine, run: () => setPhotoScan(true) },
+          ...(p.photo ? ["sep" as const, { label: t("emp.photo.remove"), icon: Trash, danger: true, run: async () => { try { await call("employees.removePhoto", { id }); reload(); } catch (er) { toast.error(errorText(t, er)); } } }] : []),
+        ])} />
         <div className="min-w-0 flex-1">
           <h1 className="font-kufi text-[22px] font-bold leading-snug">{e.full_name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
@@ -151,6 +165,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
         { value: "overview", label: t("emp.file.tabs.overview") }, { value: "info", label: t("emp.file.tabs.info") },
+        { value: "papers", label: t("emp.file.tabs.papers"), count: p.counts.personal_docs || undefined },
         { value: "all", label: t("emp.file.tabs.all"), count: p.timeline.length },
         ...(p.salary ? [{ value: "finance" as const, label: t("emp.file.tabs.finance") }] : []),
       ]} />
@@ -200,7 +215,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
               </Card>
             )}
             <Card className="lg:col-span-2 2xl:col-span-3"><CardHeader title={t("c.timeline")} actions={<Button size="sm" variant="ghost" onClick={() => setTab("all")}>{t("c.showIn")}</Button>} />
-              <Timeline items={p.timeline.slice(0, 8)} />
+              <Timeline items={p.timeline.slice(0, 8)} onPapers={() => setTab("papers")} />
             </Card>
             <Card className="lg:col-span-2 2xl:col-span-3 p-5"><Attachments entity="employees" entityId={id} writable={writable} compact /></Card>
           </div>
@@ -213,9 +228,10 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
             {e.notes && <div className="mt-5 border-t border-border pt-4 text-[13px]"><div className="text-[11.5px] text-muted">{tf("notes")}</div><p className="whitespace-pre-wrap">{e.notes}</p></div>}
           </Card>
         )}
+        {tab === "papers" && <Papers employeeId={id} employeeName={e.full_name} onChanged={reload} />}
         {tab === "all" && (
           <div className="space-y-6">
-            <Card><Timeline items={p.timeline} /></Card>
+            <Card><Timeline items={p.timeline} onPapers={() => setTab("papers")} /></Card>
             {["documents", "leaves", "recognition", "promotions", "assignments", "training", "transfers", "attendance"].filter((k) => p.counts[k]).map((k) => (
               <div key={k}>
                 <h3 className="mb-2 text-[14.5px] font-semibold">{tk(k)}</h3>
@@ -264,8 +280,24 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
       {addKind && schema[addKind] && <RecordForm kind={schema[addKind]} open initial={addKind === "tasks" || addKind === "documents" ? { employee_id: id } : { employee_id: id }}
         onClose={() => setAddKind(null)} onSaved={() => { setAddKind(null); reload(); }} />}
       <TemplateDialog open={tpl} onClose={() => setTpl(false)} employeeId={id} />
+      <ScanDialog open={photoScan} photo name={e.full_name} onClose={() => setPhotoScan(false)} onDone={(f) => setPhoto(f)} />
       <SalaryEditor employeeId={sal ? id : null} onClose={() => setSal(false)} onSaved={() => { setSal(false); reload(); }} />
     </>
+  );
+}
+
+function Avatar({ photo, name, writable, onMenu }: { photo?: string | null; name: string; writable: boolean; onMenu: (e: React.MouseEvent) => void }) {
+  const { t } = useI18n();
+  const body = photo
+    ? <img src={photo} alt="" className="size-full object-cover" draggable={false} />
+    : <span className="font-kufi text-[24px] font-bold text-accent-strong">{name?.[0]}</span>;
+  if (!writable) return <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent-soft">{body}</div>;
+  return (
+    <button onClick={onMenu} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }} title={t("emp.photo.change")} aria-label={t("emp.photo.change")}
+      className="group relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent-soft outline-none ring-accent focus-visible:ring-2">
+      {body}
+      <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100"><Camera className="size-5" /></span>
+    </button>
   );
 }
 
@@ -281,7 +313,7 @@ function Big({ label, value, tone, sub }: { label: string; value: React.ReactNod
   );
 }
 
-function Timeline({ items }: { items: any[] }) {
+function Timeline({ items, onPapers }: { items: any[]; onPapers?: () => void }) {
   const { tk, to, lang, t } = useI18n();
   if (!items.length) return <div className="py-8 text-center text-[12.5px] text-muted">{t("c.noResults")}</div>;
   return (
@@ -290,7 +322,7 @@ function Timeline({ items }: { items: any[] }) {
         <li key={it.kind + it.id} className="relative flex gap-4 pb-4 ps-5 before:absolute before:inset-y-0 before:start-[5px] before:w-px before:bg-border last:pb-0 last:before:hidden">
           <span className="absolute start-0 top-1.5 size-[11px] rounded-full border-2 border-accent bg-surface" />
           <span className="w-28 shrink-0 text-[12px] tabular text-muted">{it.date ? fmtDate(it.date, lang) : "—"}</span>
-          <a href={`#/${KIND_PAGE[it.kind] ?? it.kind}/${it.id}`} className="min-w-0 flex-1 hover:text-accent">
+          <a href={it.kind === "personal_docs" ? undefined : recordHref(it.kind, it.id)} onClick={it.kind === "personal_docs" ? onPapers : undefined} className="min-w-0 flex-1 hover:text-accent">
             <span className="me-2 text-[12px] text-muted">{tk(it.kind)}</span>
             <span className="text-[13px]">{to(it.title) || to(it.type)}</span>
           </a>
