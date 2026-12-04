@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Columns3, GripVertical, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSortable } from "../../lib/arrange";
 import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { Button } from "./button";
@@ -25,7 +26,13 @@ export function ColumnsButton<R>({ cols }: { cols: ReturnType<typeof useColumns<
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
-  const [drag, setDrag] = useState<string | null>(null);
+  const sort = useSortable((from, to) => {
+    if (!cols.keys.includes(from) || !cols.keys.includes(to)) return;
+    const l = [...cols.keys];
+    l.splice(l.indexOf(from), 1);
+    l.splice(l.indexOf(to), 0, from);
+    cols.setKeys(l);
+  });
   const ordered = [...cols.keys, ...cols.all.map((c) => c.key).filter((k) => !cols.keys.includes(k))];
   return (
     <>
@@ -36,17 +43,9 @@ export function ColumnsButton<R>({ cols }: { cols: ReturnType<typeof useColumns<
             const c = cols.all.find((x) => x.key === k)!;
             const on = cols.keys.includes(k);
             return (
-              <div key={k} draggable onDragStart={() => setDrag(k)} onDragEnd={() => setDrag(null)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  if (!drag || drag === k || !on || !cols.keys.includes(drag)) return;
-                  const l = [...cols.keys];
-                  l.splice(l.indexOf(drag), 1);
-                  l.splice(l.indexOf(k), 0, drag);
-                  cols.setKeys(l);
-                }}
-                className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2", drag === k && "opacity-50")}>
-                <GripVertical className="size-3.5 text-muted" />
+              <div key={k} data-sort-id={k} data-sort-group="cols"
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2">
+                <span onPointerDown={sort.start(k, "cols")} className="cursor-grab touch-none"><GripVertical className="size-3.5 text-muted" /></span>
                 <Checkbox checked={on} onChange={(v) => cols.setKeys(v ? [...cols.keys, k] : cols.keys.filter((x) => x !== k))} label={c.label} />
               </div>
             );

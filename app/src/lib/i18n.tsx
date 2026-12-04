@@ -5,7 +5,6 @@ import { EXTRA, FIELDS, KINDS, OPTIONS, REPORTS } from "./i18n-more";
 const D = {
   "app.name": ["UniStaff", "UniStaff"],
   "app.tagline": ["نظام إدارة الموظفين والشؤون الإدارية", "Department administration system"],
-  "app.credit": ["تصميم م. علي أحمد علي", "Designed by Eng. Ali Ahmed Ali"],
 
   "group.main": ["الرئيسية", "Main"],
   "group.affairs": ["الشؤون الإدارية", "Administration"],

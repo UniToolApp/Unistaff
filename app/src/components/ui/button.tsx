@@ -9,10 +9,10 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-fg hover:bg-accent-hover",
+        primary: "bg-primary text-primary-fg shadow-sm hover:bg-primary-hover",
         secondary: "border border-border-strong/80 bg-surface text-fg hover:bg-surface-2",
         ghost: "text-fg hover:bg-surface-2",
-        subtle: "bg-accent-soft text-accent-strong hover:bg-accent-soft/70",
+        subtle: "bg-surface-2 text-fg hover:bg-border/60",
         danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
       },
       size: { sm: "h-8 px-3 text-[13px]", md: "h-9 px-4 text-[13.5px]", lg: "h-11 px-5 text-[14.5px]", icon: "size-9" },

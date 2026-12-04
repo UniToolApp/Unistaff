@@ -1,6 +1,6 @@
 import { CircleArrowDown, Eye, EyeOff, Moon, Pin, Search, Sun } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { offsetWithin, useFlip, useLongPress } from "../../lib/arrange";
+import { offsetWithin, useFlip, useLongPress, useSortable } from "../../lib/arrange";
 import { useI18n, type Key } from "../../lib/i18n";
 import { useNav, type NavPosition } from "../../lib/navprefs";
 import { GROUPS, KIND_PAGE, PAGES, type Group, type PageDef } from "../../lib/pages";
@@ -48,28 +48,25 @@ function useItem(item: Item, isActive: boolean) {
   const nav = useNav();
   const lp = useLongPress(() => nav.setArranging(true));
   const [, force] = useState(0);
+  const sort = useSortable((from, to) => { nav.moveItem(item.group as Group, from, to); force((x) => x + 1); });
   const props = {
     href: item.href,
     "aria-current": isActive ? ("page" as const) : undefined,
     "data-flip": item.key,
-    draggable: nav.arranging && !item.pinned,
+    "data-sort-id": item.key,
+    "data-sort-group": nav.arranging && !item.pinned ? `nav-${item.group}` : undefined,
     onClick: (e: React.MouseEvent) => {
       if (lp.consumed() || nav.arranging) { e.preventDefault(); return; }
     },
-    onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/nav", item.key); dragging.key = item.key; dragging.group = item.group; },
-    onDragOver: (e: React.DragEvent) => {
-      if (!dragging.key || dragging.group !== item.group || dragging.key === item.key || item.group === "pinned") return;
-      e.preventDefault();
-      nav.moveItem(item.group as Group, dragging.key, item.key);
-      force((x) => x + 1);
-    },
-    onDragEnd: () => { dragging.key = null; },
-    ...(item.pinned ? {} : lp.handlers),
+    draggable: false,
+    ...(item.pinned ? {} : {
+      ...lp.handlers,
+      onPointerDown: (e: React.PointerEvent) => { if (nav.arranging) sort.start(item.key, `nav-${item.group}`)(e); else lp.handlers.onPointerDown(e); },
+    }),
   };
   const hidden = nav.prefs.hidden.includes(item.key);
   return { props, ring: lp.ring, arranging: nav.arranging, hidden, toggleHidden: () => nav.toggleHidden(item.key), locked: !!item.page?.locked };
 }
-const dragging: { key: string | null; group: string | null } = { key: null, group: null };
 
 function Ring({ refEl }: { refEl: React.MutableRefObject<HTMLElement | null> }) {
   return (
@@ -125,7 +122,7 @@ function TopItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boolea
   );
 }
 
-export function TopBar({ active, badges, version, update, onSearch, mini }: NavProps & { mini: boolean }) {
+export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { mini: boolean }) {
   const { t } = useI18n();
   const groups = useGroups(badges);
   const navRef = useRef<HTMLDivElement>(null);
@@ -168,8 +165,8 @@ export function TopBar({ active, badges, version, update, onSearch, mini }: NavP
     return () => { clearTimeout(tm); ro.disconnect(); window.removeEventListener("resize", place); };
   }, [active, mini, order, level]);
 
-  const iconsOnly = (isActive: boolean, group: string) =>
-    mini || level >= 4 || (level === 3 && !isActive) || (level === 2 && !isActive && (group === "system" || group === "pinned"));
+  // Icons only; the current page also shows its name, which goes away only when the window is too narrow.
+  const iconsOnly = (isActive: boolean, _group: string) => mini || !isActive || level >= 1;
   const activeKey = (it: Item) => (it.pinned ? false : it.key === active);
 
   // window buttons on the physical right: first child in RTL, last in LTR
@@ -203,10 +200,6 @@ export function TopBar({ active, badges, version, update, onSearch, mini }: NavP
         <button title={`${t("sc.search")} (Ctrl+K)`} aria-label={t("sc.search")} onClick={onSearch}
           className="u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong"><Search className="size-[18px]" /></button>
         <ThemeToggle />
-        <div className={cn("hidden shrink-0 flex-col text-[11px] leading-tight text-sidebar-muted min-[1536px]:flex", rtl ? "ps-1" : "pe-1")}>
-          <span>{t("app.credit")}</span>
-          <span dir="ltr" style={{ textAlign: "start" }}>UniStaff v{version}</span>
-        </div>
       </div>
       {!rtl && controls}
     </header>

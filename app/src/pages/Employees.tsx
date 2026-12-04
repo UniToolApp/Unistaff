@@ -12,6 +12,7 @@ import { useMenu } from "../components/ui/menu";
 import { EmptyState, SkeletonRows, Tabs } from "../components/ui/misc";
 import { useToast } from "../components/ui/toast";
 import { useDropTarget } from "../lib/drop";
+import { useSortable } from "../lib/arrange";
 import { api, call } from "../lib/engine";
 import { pickFiles, type Picked } from "../lib/files";
 import { errorText, useI18n, type Key } from "../lib/i18n";
@@ -39,7 +40,11 @@ function RecordTabs({ tabs, active, onClose, onReorder }: { tabs: { id: number; 
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState<{ x: number; w: number } | null>(null);
-  const [drag, setDrag] = useState<number | null>(null);
+  const sort = useSortable((from, to) => {
+    const l = [...tabs]; const a = l.findIndex((y) => String(y.id) === from); const b = l.findIndex((y) => String(y.id) === to);
+    if (a < 0 || b < 0) return;
+    const [m] = l.splice(a, 1); l.splice(b, 0, m); onReorder(l);
+  });
   const [closing, setClosing] = useState<number | null>(null);
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -51,8 +56,7 @@ function RecordTabs({ tabs, active, onClose, onReorder }: { tabs: { id: number; 
     <div ref={ref} role="tablist" className="relative mb-5 flex items-end gap-1 overflow-x-auto border-b border-border">
       <a href="#/employees" role="tab" aria-selected={active === null} className={cn("shrink-0 px-3 pb-2 pt-1 text-[13px]", active === null ? "font-semibold" : "text-muted hover:text-fg")}>{t("emp.title")}</a>
       {tabs.map((x) => (
-        <div key={x.id} role="tab" aria-selected={x.id === active} draggable onDragStart={() => setDrag(x.id)} onDragEnd={() => setDrag(null)}
-          onDragOver={(e) => { if (drag === null || drag === x.id) return; e.preventDefault(); const l = [...tabs]; const a = l.findIndex((y) => y.id === drag); const b = l.findIndex((y) => y.id === x.id); const [m] = l.splice(a, 1); l.splice(b, 0, m); onReorder(l); }}
+        <div key={x.id} role="tab" aria-selected={x.id === active} data-sort-id={x.id} data-sort-group="emp-tabs" onPointerDown={sort.start(String(x.id), "emp-tabs")}
           onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); close(x.id); } }}
           className={cn("group flex max-w-[200px] shrink-0 items-center gap-1.5 overflow-hidden rounded-t-md pb-2 pe-1.5 ps-3 pt-1 text-[13px] transition-[max-width,opacity] duration-200",
             x.id === active ? "font-semibold" : "text-muted hover:bg-surface-2/60 hover:text-fg", closing === x.id && "max-w-0 opacity-0")}>

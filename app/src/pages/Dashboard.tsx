@@ -5,7 +5,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardHeader, PageHeader, Stat } from "../components/ui/card";
 import { Bars, Celebrate, EmptyState, Skeleton } from "../components/ui/misc";
 import { useToast } from "../components/ui/toast";
-import { useFlip, useLongPress } from "../lib/arrange";
+import { useFlip, useLongPress, useSortable } from "../lib/arrange";
 import { api, call } from "../lib/engine";
 import { errorText, useI18n, type Key } from "../lib/i18n";
 import { useJob } from "../lib/job";
@@ -31,8 +31,10 @@ export default function Dashboard(_: { route: string[] }) {
     return ALL_CARDS;
   });
   const grid = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<string | null>(null);
-  useFlip(grid, drag, order.join(","));
+  const sort = useSortable(
+    (from, to) => setOrder((o) => { const l = [...o]; l.splice(l.indexOf(from), 1); l.splice(l.indexOf(to), 0, from); return l; }),
+    () => setOrder((o) => { localStorage.setItem(ORDER_KEY, JSON.stringify(o)); return o; }));
+  useFlip(grid, null, order.join(","));
   const lp = useLongPress(() => nav.setArranging(true));
 
   const tryExample = async () => {
@@ -54,28 +56,28 @@ export default function Dashboard(_: { route: string[] }) {
       const n = daysBetween(today(), date);
       return <Badge tone={n < 0 ? "danger" : n <= 7 ? "warning" : "neutral"}>{fmtDate(date, lang)}</Badge>;
     };
-    const li = "flex items-center gap-3 py-2.5 text-[13px]";
+    const li = "flex items-center gap-3 py-2 text-[13px]";
     const emp = (id: number, name: string) => <a href={`#/employees/${id}`} className="min-w-0 flex-1 truncate font-medium hover:text-accent">{name}</a>;
     return {
-      upcoming: { show: !!d.upcoming, el: <DashCard icon={<CalendarClock />} title={t("dash.upcoming")} count={d.upcomingCount} onMore={() => navigate("career")}>
+      upcoming: { show: !!d.upcoming?.length, el: <DashCard icon={<CalendarClock />} title={t("dash.upcoming")} count={d.upcomingCount} onMore={() => navigate("career")}>
         {list(d.upcoming, (r) => <li key={r.employee_id + r.kind} className={li}>{emp(r.employee_id, r.employee_name)}<Badge tone={r.kind === "bonus" ? "accent" : "success"}>{to(r.kind)}</Badge>{when(r.date)}</li>)}</DashCard> },
-      pendingLeaves: { show: !!d.pendingLeaves, el: <DashCard icon={<CalendarDays />} title={t("dash.pendingLeaves")} count={d.pendingLeaves?.length} onMore={() => navigate("leaves")}>
+      pendingLeaves: { show: !!d.pendingLeaves?.length, el: <DashCard icon={<CalendarDays />} title={t("dash.pendingLeaves")} count={d.pendingLeaves?.length} onMore={() => navigate("leaves")}>
         {list(d.pendingLeaves, (r) => <li key={r.id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="text-muted">{to(r.leave_type)} · {t("lv.days", { n: r.days })}</span>
           {can("hr", "write") && <span className="flex gap-1">
             <Button size="icon" variant="ghost" className="size-7 text-success" title={t("a.approve")} aria-label={t("a.approve")} onClick={() => void decide(r.id, "approved")}><CircleCheck /></Button>
             <Button size="icon" variant="ghost" className="size-7 text-danger" title={t("a.reject")} aria-label={t("a.reject")} onClick={() => void decide(r.id, "rejected")}><CircleX /></Button>
           </span>}</li>)}</DashCard> },
-      incomplete: { show: !!d.incompleteDocuments, el: <DashCard icon={<FileWarning />} title={t("dash.incomplete")} count={d.incompleteCount} onMore={() => navigate("documents")}>
+      incomplete: { show: !!d.incompleteDocuments?.length, el: <DashCard icon={<FileWarning />} title={t("dash.incomplete")} count={d.incompleteCount} onMore={() => navigate("documents")}>
         {list(d.incompleteDocuments, (r) => <li key={r.id} className={li}><a href={`#/documents/${r.id}`} className="min-w-0 flex-1 truncate hover:text-accent">{r.subject}</a>
           <span className="text-[12px] text-muted" dir="auto">{r.doc_no}</span><span className="text-[12px] text-muted">{fmtDate(r.doc_date, lang)}</span></li>)}</DashCard> },
-      endingAssign: { show: !!d.endingAssignments, el: <DashCard icon={<Briefcase />} title={t("dash.endingAssign")} count={d.endingAssignments?.length} onMore={() => navigate("assignments")}>
+      endingAssign: { show: !!d.endingAssignments?.length, el: <DashCard icon={<Briefcase />} title={t("dash.endingAssign")} count={d.endingAssignments?.length} onMore={() => navigate("assignments")}>
         {list(d.endingAssignments, (r) => <li key={r.id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="truncate text-muted">{to(r.role)} · {r.unit_name}</span>{when(r.end_date)}</li>)}</DashCard> },
-      endingContracts: { show: !!d.endingContracts, el: <DashCard icon={<Hourglass />} title={t("dash.endingContracts")} count={d.endingContracts?.length} onMore={() => navigate("files")}>
+      endingContracts: { show: !!d.endingContracts?.length, el: <DashCard icon={<Hourglass />} title={t("dash.endingContracts")} count={d.endingContracts?.length} onMore={() => navigate("files")}>
         {list(d.endingContracts, (r) => <li key={r.employee_id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="text-muted">{to(r.employment_type)}</span>{when(r.end_date)}</li>)}</DashCard> },
-      overdueTasks: { show: !!d.overdueTasks, el: <DashCard icon={<ListTodo />} title={t("dash.overdueTasks")} count={d.overdueTasks?.length} onMore={() => navigate("tasks")}>
+      overdueTasks: { show: !!d.overdueTasks?.length, el: <DashCard icon={<ListTodo />} title={t("dash.overdueTasks")} count={d.overdueTasks?.length} onMore={() => navigate("tasks")}>
         {list(d.overdueTasks, (r) => <li key={r.id} className={li}><a href={`#/tasks/${r.id}`} className="min-w-0 flex-1 truncate hover:text-accent">{r.title}</a>
           <Badge tone={toneOf(r.priority)}>{to(r.priority)}</Badge>{when(r.due_date)}</li>)}</DashCard> },
-      retiring: { show: !!d.retiring, el: <DashCard icon={<GraduationCap />} title={t("dash.retiring")} count={d.retiring?.length} onMore={() => navigate("files")}>
+      retiring: { show: !!d.retiring?.length, el: <DashCard icon={<GraduationCap />} title={t("dash.retiring")} count={d.retiring?.length} onMore={() => navigate("files")}>
         {list(d.retiring, (r) => <li key={r.employee_id} className={li}>{emp(r.employee_id, r.employee_name)}{when(r.date)}</li>)}</DashCard> },
       finance: { show: d.payroll !== undefined, el: <DashCard icon={<Wallet />} title={t("dash.finance")} onMore={() => navigate("payroll")}>
         {d.payroll ? (
@@ -99,7 +101,7 @@ export default function Dashboard(_: { route: string[] }) {
       </DashCard> },
       byDepartment: { show: !!d.employees?.byDepartment?.length, el: <DashCard icon={<Users />} title={t("dash.byDepartment")}>
         <Bars data={(d.employees?.byDepartment ?? []).map((x: any) => ({ label: x.k, value: x.n }))} /></DashCard> },
-      recent: { show: !!d.recent, el: <DashCard icon={<Activity />} title={t("dash.recent")} onMore={() => navigate("users")}>
+      recent: { show: !!d.recent?.length, el: <DashCard icon={<Activity />} title={t("dash.recent")} onMore={() => navigate("users")}>
         {list(d.recent, (r) => <li key={r.id} className={li}><span className="w-24 shrink-0 text-[12px] text-muted">{fmtDateTime(r.ts, lang).split(",").pop()}</span>
           <Badge tone={r.action === "delete" ? "danger" : r.action === "create" ? "success" : "neutral"}>{t(`act.${r.action}` as Key) ?? r.action}</Badge>
           <span className="min-w-0 flex-1 truncate" dir="auto">{r.summary}</span><span className="text-[12px] text-muted" dir="ltr">{r.username}</span></li>)}</DashCard> },
@@ -109,6 +111,7 @@ export default function Dashboard(_: { route: string[] }) {
   if (loading && !d) return <><PageHeader title={t("dash.title")} subtitle={t("dash.sub")} /><div className="grid gap-4 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div></>;
   if (!d) return null;
   const name = user?.full_name || user?.username || "";
+  const alerts = ["upcoming", "pendingLeaves", "incomplete", "endingAssign", "endingContracts", "overdueTasks", "retiring"].some((k) => cards[k]?.show);
   return (
     <>
       <PageHeader title={t("dash.welcome", { name })} subtitle={t("dash.sub")}
@@ -126,25 +129,22 @@ export default function Dashboard(_: { route: string[] }) {
         </Card>
       )}
       {d.employees && (
-        <div className="u-stagger mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-          <Stat icon={<Users />} tone="accent" label={t("dash.activeEmployees")} value={d.employees.active} onClick={() => navigate("employees")} />
-          <Stat icon={<FileText />} label={t("dash.newRecords")} value={d.newRecords} onClick={() => navigate("archive")} />
-          <Stat icon={<FileWarning />} tone={d.incompleteCount ? "warning" : "neutral"} label={t("dash.incomplete")} value={d.incompleteCount} onClick={() => navigate("documents")} />
-          <Stat icon={<AlarmClock />} tone={d.pendingLeaves?.length ? "warning" : "neutral"} label={t("dash.pendingLeaves")} value={d.pendingLeaves?.length ?? 0} onClick={() => navigate("leaves")} />
-          <Stat icon={<CalendarDays />} label={t("dash.onLeave")} value={d.onLeaveToday} onClick={() => navigate("leaves")} />
-          <Stat icon={<Award />} label={t("dash.activeAssign")} value={d.activeAssignments} onClick={() => navigate("assignments")} />
+        <div className="u-stagger mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <Stat compact icon={<Users />} tone="accent" label={t("dash.activeEmployees")} value={d.employees.active} onClick={() => navigate("employees")} />
+          <Stat compact icon={<FileText />} label={t("dash.newRecords")} value={d.newRecords} onClick={() => navigate("archive")} />
+          <Stat compact icon={<FileWarning />} tone={d.incompleteCount ? "warning" : "neutral"} label={t("dash.incomplete")} value={d.incompleteCount} onClick={() => navigate("documents")} />
+          <Stat compact icon={<AlarmClock />} tone={d.pendingLeaves?.length ? "warning" : "neutral"} label={t("dash.pendingLeaves")} value={d.pendingLeaves?.length ?? 0} onClick={() => navigate("leaves")} />
+          <Stat compact icon={<CalendarDays />} label={t("dash.onLeave")} value={d.onLeaveToday} onClick={() => navigate("leaves")} />
+          <Stat compact icon={<Award />} label={t("dash.activeAssign")} value={d.activeAssignments} onClick={() => navigate("assignments")} />
         </div>
       )}
-      <div ref={grid} className="u-stagger grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3" onPointerDown={(e) => { if ((e.target as HTMLElement).closest("[data-card-head]")) lp.handlers.onPointerDown(e); }}
+      {!d.empty && !alerts && <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-[13px] text-muted"><CircleCheck className="size-4 text-success" />{t("dash.allClear")}</div>}
+      <div ref={grid} className="u-stagger columns-1 gap-4 lg:columns-2 2xl:columns-3" onPointerDown={(e) => { if ((e.target as HTMLElement).closest("[data-card-head]")) lp.handlers.onPointerDown(e); }}
         onPointerMove={lp.handlers.onPointerMove} onPointerUp={lp.handlers.onPointerUp} onPointerLeave={lp.handlers.onPointerLeave}>
         {order.filter((k) => cards[k]?.show).map((k, i) => (
-          <div key={k} data-flip={k} draggable={nav.arranging} className={cn(nav.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), drag === k && "opacity-60")}
-            onDragStart={() => setDrag(k)} onDragEnd={() => { setDrag(null); localStorage.setItem(ORDER_KEY, JSON.stringify(order)); }}
-            onDragOver={(e) => {
-              if (!drag || drag === k) return;
-              e.preventDefault();
-              setOrder((o) => { const l = [...o]; l.splice(l.indexOf(drag), 1); l.splice(l.indexOf(k), 0, drag); return l; });
-            }}>
+          <div key={k} data-flip={k} data-sort-id={k} data-sort-group={nav.arranging ? "dash" : undefined}
+            className={cn("mb-4 break-inside-avoid", nav.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), nav.arranging && "cursor-grab")}
+            onPointerDown={nav.arranging ? sort.start(k, "dash") : undefined}>
             {cards[k].el}
           </div>
         ))}
@@ -159,9 +159,9 @@ function DashCard({ icon, title, count, onMore, children }: { icon: ReactNode; t
   const { t } = useI18n();
   return (
     <Card className="overflow-hidden">
-      <div data-card-head><CardHeader icon={icon} title={<span className="flex items-center gap-2">{title}{count ? <span className="rounded-full bg-surface-2 px-1.5 text-[11px] tabular text-muted">{count}</span> : null}</span>}
+      <div data-card-head><CardHeader className="py-3" icon={icon} title={<span className="flex items-center gap-2">{title}{count ? <span className="rounded-full bg-surface-2 px-1.5 text-[11px] tabular text-muted">{count}</span> : null}</span>}
         actions={onMore && <Button size="sm" variant="ghost" onClick={onMore}>{t("c.showIn")}</Button>} /></div>
-      <div className="px-5 py-3">{children}</div>
+      <div className="px-5 py-2.5">{children}</div>
     </Card>
   );
 }

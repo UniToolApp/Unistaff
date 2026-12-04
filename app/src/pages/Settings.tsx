@@ -1,5 +1,5 @@
 import { ArchiveRestore, DatabaseBackup, Eye, EyeOff, FolderOpen, GripVertical, Plus, RotateCcw, Save, Trash } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader, PageHeader } from "../components/ui/card";
 import { Field, Segmented, Switch } from "../components/ui/controls";
@@ -8,6 +8,7 @@ import { Input, Textarea } from "../components/ui/input";
 import { EmptyState, SkeletonRows } from "../components/ui/misc";
 import { Select } from "../components/ui/select";
 import { useToast } from "../components/ui/toast";
+import { useSortable } from "../lib/arrange";
 import { api, call } from "../lib/engine";
 import { openPath, pickFiles } from "../lib/files";
 import { errorText, useI18n, type Key, type Lang } from "../lib/i18n";
@@ -87,8 +88,8 @@ function Appearance() {
       <Row label={t("set.density")}><Segmented<Density> value={look.density} onChange={(v) => set({ density: v })} options={[{ value: "comfortable", label: t("set.comfortable") }, { value: "medium", label: t("set.medium") }, { value: "compact", label: t("set.compact") }]} /></Row>
       <Row label={t("set.textSize")} hint="Ctrl + / Ctrl − / Ctrl 0">
         <div className="flex items-center gap-3">
-          <input type="range" min={80} max={140} step={5} value={Math.round(look.zoom * 100)} onChange={(e) => set({ zoom: Number(e.target.value) / 100 })} className="w-48 accent-[var(--accent)]" />
-          <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{Math.round(look.zoom * 100)}%</span>
+          <input type="range" min={80} max={140} step={5} value={look.zoom} onChange={(e) => set({ zoom: Number(e.target.value) })} className="w-48 accent-[var(--accent)]" />
+          <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{look.zoom}%</span>
         </div>
       </Row>
       <Row label={t("set.motion")}><Segmented<Motion> value={look.motion} onChange={(v) => set({ motion: v })} options={[{ value: "system", label: t("set.motionSystem") }, { value: "reduce", label: t("set.motionReduce") }]} /></Row>
@@ -101,32 +102,45 @@ function NavSettings() {
   const nav = useNav();
   const { prefs } = nav;
   const rtl = lang === "ar";
-  const [drag, setDrag] = useState<string | null>(null);
+  const sort = useSortable((from, to) => {
+    const g = GROUPS.find((x) => prefs.order[x].includes(from));
+    if (g && prefs.order[g].includes(to)) nav.moveItem(g, from, to);
+  });
   const side = prefs.position === "start" || prefs.position === "end";
   // physical edge for the preview: in RTL "start" is the right edge
   const edge = (p: NavPosition) => (p === "top" ? "top" : p === "bottom" ? "bottom" : (p === "start") === rtl ? "right" : "left");
   const toPos = (e: "top" | "bottom" | "left" | "right"): NavPosition => (e === "top" ? "top" : e === "bottom" ? "bottom" : (e === "right") === rtl ? "start" : "end");
   const cur = edge(prefs.position);
+  const box = useRef<HTMLDivElement>(null);
+  const [ghost, setGhost] = useState<"top" | "bottom" | "left" | "right" | null>(null);
   const bar: Record<string, string> = { top: "inset-x-2 top-2 h-4", bottom: "bottom-2 left-1/2 h-4 w-1/2 -translate-x-1/2", left: "inset-y-2 left-2 w-10", right: "inset-y-2 right-2 w-10" };
   return (
     <>
       <Card>
         <CardHeader title={t("set.nav")} description={t("set.navHint")} actions={<Button size="sm" variant="ghost" onClick={nav.reset}><RotateCcw />{t("set.resetSection")}</Button>} />
         <div className="p-5">
-          <div dir="ltr" className="relative mx-auto h-48 max-w-md rounded-xl border border-border bg-surface-2"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-              const d = { top: y, bottom: 1 - y, left: x, right: 1 - x };
-              const best = (Object.entries(d).sort((a, b) => a[1] - b[1])[0][0]) as "top" | "bottom" | "left" | "right";
-              nav.set({ position: toPos(best) });
+          <div dir="ltr" ref={box} className="relative mx-auto h-48 max-w-md touch-none select-none rounded-xl border border-border bg-surface-2"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              const el = box.current!;
+              const pick = (ev: PointerEvent | React.PointerEvent) => {
+                const r = el.getBoundingClientRect();
+                const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+                const d = { top: y, bottom: 1 - y, left: x, right: 1 - x };
+                return Object.entries(d).sort((p, q) => p[1] - q[1])[0][0] as "top" | "bottom" | "left" | "right";
+              };
+              setGhost(pick(e));
+              const mv = (ev: PointerEvent) => setGhost(pick(ev));
+              const up = (ev: PointerEvent) => {
+                window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up);
+                setGhost(null);
+                const r = el.getBoundingClientRect();
+                if (ev.clientX >= r.left - 40 && ev.clientX <= r.right + 40 && ev.clientY >= r.top - 40 && ev.clientY <= r.bottom + 40) nav.set({ position: toPos(pick(ev)) });
+              };
+              window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
             }}>
-            {(["top", "bottom", "left", "right"] as const).map((e) => e !== cur && (
-              <button key={e} aria-label={e} onClick={() => nav.set({ position: toPos(e) })}
-                className={cn("absolute rounded border-2 border-dashed border-border-strong/60 opacity-60 transition-opacity hover:opacity-100", bar[e])} />
-            ))}
-            <div draggable className={cn("absolute cursor-grab rounded bg-accent shadow-sm transition-all duration-300", bar[cur])} />
+            {ghost && ghost !== cur && <div className={cn("absolute rounded border-2 border-dashed border-accent bg-accent/15", bar[ghost])} />}
+            <div className={cn("absolute cursor-grab rounded bg-accent shadow-sm transition-all duration-300", ghost && "opacity-60", bar[cur])} />
             <div className={cn("absolute grid gap-1.5 transition-all duration-300", cur === "top" ? "inset-x-6 bottom-6 top-10" : cur === "bottom" ? "inset-x-6 bottom-10 top-6" : cur === "left" ? "bottom-6 left-16 right-6 top-6" : "bottom-6 left-6 right-16 top-6")}>
               <div className="h-3 w-1/3 rounded bg-border-strong/50" /><div className="rounded bg-surface" />
             </div>
@@ -162,10 +176,9 @@ function NavSettings() {
                   const p = PAGES.find((x) => x.id === id)!;
                   const hidden = prefs.hidden.includes(id);
                   return (
-                    <li key={id} draggable onDragStart={() => setDrag(id)} onDragEnd={() => setDrag(null)}
-                      onDragOver={(e) => { if (drag && drag !== id && prefs.order[g].includes(drag)) { e.preventDefault(); nav.moveItem(g, drag, id); } }}
-                      className={cn("flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] transition-opacity", hidden && "opacity-50", drag === id && "opacity-40")}>
-                      <GripVertical className="size-4 cursor-grab text-muted" />
+                    <li key={id} data-sort-id={id} data-sort-group={`order-${g}`} onPointerDown={sort.start(id, `order-${g}`)}
+                      className={cn("flex cursor-grab touch-none items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] transition-opacity", hidden && "opacity-50")}>
+                      <GripVertical className="size-4 text-muted" />
                       <p.icon className="size-4 text-muted" />
                       <span className="flex-1">{t(p.label)}</span>
                       {!p.locked && <button aria-label={t("arrange.hide")} title={t("arrange.hide")} onClick={() => nav.toggleHidden(id)} className="text-muted hover:text-fg">{hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button>}

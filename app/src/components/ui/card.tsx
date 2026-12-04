@@ -37,16 +37,16 @@ export function PageHeader({ title, subtitle, actions, children }: { title: Reac
   );
 }
 
-export function Stat({ label, value, icon, tone = "neutral", onClick, hint }: { label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: "neutral" | "accent" | "warning" | "danger" | "success"; onClick?: () => void; hint?: ReactNode }) {
+export function Stat({ label, value, icon, tone = "neutral", onClick, hint, compact }: { compact?: boolean; label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: "neutral" | "accent" | "warning" | "danger" | "success"; onClick?: () => void; hint?: ReactNode }) {
   const tones = { neutral: "bg-surface-2 text-muted", accent: "bg-accent-soft text-accent-strong", warning: "bg-warning-soft text-warning",
     danger: "bg-danger-soft text-danger", success: "bg-success-soft text-success" };
   return (
-    <Card className={cn("flex items-center gap-4 p-4", onClick && "u-lift cursor-default hover:border-border-strong")} onClick={onClick}
+    <Card className={cn("flex items-center", compact ? "gap-3 px-3.5 py-3" : "gap-4 p-4", onClick && "u-lift cursor-default hover:border-border-strong")} onClick={onClick}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={(e) => onClick && e.key === "Enter" && onClick()}>
-      {icon && <span className={cn("grid size-11 shrink-0 place-items-center rounded-lg [&_svg]:size-5", tones[tone])}>{icon}</span>}
+      {icon && <span className={cn("grid shrink-0 place-items-center rounded-lg", compact ? "size-9 [&_svg]:size-[18px]" : "size-11 [&_svg]:size-5", tones[tone])}>{icon}</span>}
       <div className="min-w-0">
-        <div className="text-[12.5px] text-muted">{label}</div>
-        <div className="tabular text-[28px] font-bold leading-tight" dir="ltr" style={{ textAlign: "start" }}>{value}</div>
+        <div className="truncate text-[12.5px] text-muted">{label}</div>
+        <div className={cn("tabular font-bold leading-tight", compact ? "text-[22px]" : "text-[28px]")} dir="ltr" style={{ textAlign: "start" }}>{value}</div>
         {hint && <div className="text-[11.5px] text-muted">{hint}</div>}
       </div>
     </Card>

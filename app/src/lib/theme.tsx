@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 export type Theme = "light" | "dark" | "system";
 export type Accent = "green" | "blue" | "orange" | "graphite";
@@ -41,11 +42,14 @@ export function applyLook(l: Look) {
   else delete r.dataset.motion;
 }
 
-export function animateThemeChange() {
+/** Colour changes crossfade as one snapshot (cheap), instead of transitioning every element. */
+export function animateThemeChange(apply: () => void = () => undefined) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   const root = document.documentElement;
-  if (root.dataset.motion === "reduce") return;
-  root.classList.add("u-theme-anim");
-  setTimeout(() => root.classList.remove("u-theme-anim"), 380);
+  if (!doc.startViewTransition || root.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
+  root.classList.add("u-theme-vt");
+  const vt = doc.startViewTransition(apply) as { finished?: Promise<void> };
+  void vt.finished?.finally(() => root.classList.remove("u-theme-vt"));
 }
 
 interface ThemeCtx { look: Look; set: (patch: Partial<Look>) => void; reset: () => void; dark: boolean }
@@ -57,22 +61,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => { applyLook(look); }, [look]);
   useEffect(() => {
     const m = mq();
-    const on = () => { if (look.theme === "system") { animateThemeChange(); applyLook(look); force((x) => x + 1); } };
+    const on = () => { if (look.theme === "system") animateThemeChange(() => { applyLook(look); force((x) => x + 1); }); };
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
   }, [look]);
+  const cur = useRef(look);
+  cur.current = look;
   const set = useCallback((patch: Partial<Look>) => {
-    if ("theme" in patch || "accent" in patch || "navTone" in patch) animateThemeChange();
-    setLook((l) => {
-      const n = { ...l, ...patch };
-      for (const [k, v] of Object.entries(patch)) localStorage.setItem(P + k, String(v));
-      return n;
-    });
+    const n = { ...cur.current, ...patch };
+    for (const [k, v] of Object.entries(patch)) localStorage.setItem(P + k, String(v));
+    const apply = () => { applyLook(n); cur.current = n; flushSync(() => setLook(n)); };
+    if ("theme" in patch || "accent" in patch || "navTone" in patch) animateThemeChange(apply);
+    else apply();
   }, []);
   const reset = useCallback(() => {
-    animateThemeChange();
     Object.keys(DEF).forEach((k) => localStorage.removeItem(P + k));
-    setLook(DEF);
+    animateThemeChange(() => { applyLook(DEF); flushSync(() => setLook(DEF)); });
   }, []);
   return <Ctx.Provider value={{ look, set, reset, dark: resolvedTheme(look.theme) === "dark" }}>{children}</Ctx.Provider>;
 }

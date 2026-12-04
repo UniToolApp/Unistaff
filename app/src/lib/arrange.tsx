@@ -69,3 +69,55 @@ export function useLongPress(onLong: () => void, ms = 480) {
   const consumed = () => { const f = fired.current; fired.current = false; return f; };
   return { handlers: { onPointerDown, onPointerMove, onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel }, ring, consumed };
 }
+
+/**
+ * Pointer-driven reordering (no HTML5 drag-and-drop: the Windows webview reserves that for dropping files).
+ * Give each item `data-sort-id` and `data-sort-group`, and spread `start(id, group)` on the item (or its handle).
+ * While dragging, `onMove(dragged, over)` is called each time the pointer enters another item of the same group.
+ */
+let sortDragging: { id: string; group: string } | null = null;
+export function useSortable(onMove: (from: string, to: string) => void, onEnd?: () => void) {
+  const move = useRef(onMove);
+  move.current = onMove;
+  const end = useRef(onEnd);
+  end.current = onEnd;
+  const start = useCallback((id: string, group: string) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("input,button:not([data-sort-handle]),select,textarea")) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let active = false;
+    const onPM = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        active = true;
+        sortDragging = { id, group };
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "grabbing";
+        document.querySelector(`[data-sort-group="${group}"][data-sort-id="${CSS.escape(id)}"]`)?.setAttribute("data-sorting", "");
+      }
+      const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>(`[data-sort-group="${group}"]`);
+      const oid = over?.dataset.sortId;
+      if (oid && oid !== id) move.current(id, oid);
+    };
+    const onPU = () => {
+      window.removeEventListener("pointermove", onPM);
+      window.removeEventListener("pointerup", onPU);
+      window.removeEventListener("pointercancel", onPU);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+      document.querySelectorAll("[data-sorting]").forEach((n) => n.removeAttribute("data-sorting"));
+      if (active) {
+        sortDragging = null;
+        // swallow the click that follows a drag
+        const swallow = (c: MouseEvent) => { c.preventDefault(); c.stopPropagation(); };
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener("click", swallow, true), 60);
+        end.current?.();
+      }
+    };
+    window.addEventListener("pointermove", onPM);
+    window.addEventListener("pointerup", onPU);
+    window.addEventListener("pointercancel", onPU);
+  }, []);
+  return { start, isDragging: () => sortDragging !== null };
+}
