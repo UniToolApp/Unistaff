@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "UniStaff",
+  "version": "0.1.0",
+  "identifier": "com.uni.unistaff",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "UniStaff",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "center": true,
+        "decorations": false,
+        "shadow": true,
+        "resizable": true,
+        "dragDropEnabled": true,
+        "backgroundColor": "#161b24"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "Uni",
+    "copyright": "© Uni",
+    "category": "Business",
+    "shortDescription": "UniStaff – Department Administration System",
+    "longDescription": "إدارة موظفي القسم ومعاملاتهم الإدارية والمالية والأرشيف والتقارير",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": { "resources/engine/": "engine/" },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Arabic", "English"],
+        "displayLanguageSelector": true,
+        "installerHooks": "windows/hooks.nsh"
+      },
+      "wix": { "language": ["ar-SA", "en-US"] }
+    }
+  }
+}

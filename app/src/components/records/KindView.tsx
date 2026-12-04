@@ -55,7 +55,20 @@ export function KindView(p: KindViewProps) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [trash, setTrash] = useState(false);
   const [form, setForm] = useState<{ open: boolean; rec: any | null }>({ open: false, rec: null });
+  const newRec = () => setForm({ open: true, rec: { ...(p.newDefaults ?? {}), ...(p.employeeId ? { employee_id: p.employeeId } : {}) } });
   const writable = kind ? can(kind.group, "write") : false;
+  // Ctrl+N: new record in the page's main list (not in the trash, not in an embedded list)
+  useEffect(() => {
+    if (p.compact || trash || !writable) return;
+    const on = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n" && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        newRec();
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
   const setQd = useMemo(() => debounce((v: string) => setQ(v), 220), []);
 
   const employeeId = p.employeeId ?? emp ?? undefined;
@@ -158,7 +171,7 @@ export function KindView(p: KindViewProps) {
           <ColumnsButton cols={cols} />
           {writable && <Button size="icon" variant={trash ? "subtle" : "ghost"} title={t("c.trash")} aria-label={t("c.trash")} onClick={() => setTrash((x) => !x)}><Undo2 /></Button>}
           {writable && !trash && (
-            <Button size="sm" variant="primary" onClick={() => setForm({ open: true, rec: { ...(p.newDefaults ?? {}), ...(p.employeeId ? { employee_id: p.employeeId } : {}) } })}>
+            <Button size="sm" variant="primary" onClick={newRec}>
               <Plus />{t(NEW_KEYS[p.kind] ?? "a.new")}
             </Button>
           )}
@@ -173,7 +186,7 @@ export function KindView(p: KindViewProps) {
           maxHeight={p.compact ? "460px" : undefined}
           empty={<EmptyState small={p.compact} title={trash ? t("c.trash") : active ? t("c.noResults") : tk(p.kind)}
             text={trash || active ? undefined : undefined}
-            action={!trash && !active && writable ? <Button variant="subtle" onClick={() => setForm({ open: true, rec: { ...(p.newDefaults ?? {}), ...(p.employeeId ? { employee_id: p.employeeId } : {}) } })}><Plus />{t(NEW_KEYS[p.kind] ?? "a.new")}</Button> : undefined} />} />
+            action={!trash && !active && writable ? <Button variant="subtle" onClick={newRec}><Plus />{t(NEW_KEYS[p.kind] ?? "a.new")}</Button> : undefined} />} />
       )}
       <SelectionBar count={selected.size} label={t("c.selected", { n: selected.size })} onClear={() => setSelected(new Set())}>
         {trash ? (

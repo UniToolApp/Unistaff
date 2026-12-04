@@ -99,7 +99,7 @@ export default function Dashboard(_: { route: string[] }) {
       </DashCard> },
       byDepartment: { show: !!d.employees?.byDepartment?.length, el: <DashCard icon={<Users />} title={t("dash.byDepartment")}>
         <Bars data={(d.employees?.byDepartment ?? []).map((x: any) => ({ label: x.k, value: x.n }))} /></DashCard> },
-      recent: { show: !!d.recent, el: <DashCard icon={<Activity />} title={t("dash.recent")} onMore={() => navigate("users", "audit")}>
+      recent: { show: !!d.recent, el: <DashCard icon={<Activity />} title={t("dash.recent")} onMore={() => navigate("users")}>
         {list(d.recent, (r) => <li key={r.id} className={li}><span className="w-24 shrink-0 text-[12px] text-muted">{fmtDateTime(r.ts, lang).split(",").pop()}</span>
           <Badge tone={r.action === "delete" ? "danger" : r.action === "create" ? "success" : "neutral"}>{t(`act.${r.action}` as Key) ?? r.action}</Badge>
           <span className="min-w-0 flex-1 truncate" dir="auto">{r.summary}</span><span className="text-[12px] text-muted" dir="ltr">{r.username}</span></li>)}</DashCard> },

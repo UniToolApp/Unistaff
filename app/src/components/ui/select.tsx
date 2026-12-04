@@ -23,7 +23,15 @@ export function usePopover(anchor: RefObject<HTMLElement | null>, open: boolean,
       const rtl = document.documentElement.dir === "rtl";
       let left = rtl ? r.right / zoom - width : r.left / zoom;
       left = Math.max(6, Math.min(W - width - 6, left));
-      setPos({ left, top: up ? r.top / zoom - ph - 4 : below, width, up });
+      let top = up ? r.top / zoom - ph - 4 : below;
+      // Inside a modal <dialog> the popover is rendered in the dialog (outside it would be inert);
+      // a transformed dialog becomes the containing block of fixed children, so offset by its box.
+      const dlg = anchor.current!.closest("dialog");
+      if (dlg && getComputedStyle(dlg).transform !== "none") {
+        const d = dlg.getBoundingClientRect();
+        left -= d.left / zoom; top -= d.top / zoom;
+      }
+      setPos({ left, top, width, up });
     };
     place();
     const raf = requestAnimationFrame(place);
@@ -52,7 +60,7 @@ export function Popover({ anchor, open, onClose, children, minWidth, className }
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: pos?.width, transformOrigin: pos?.up ? "bottom" : "top" }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       {children}
-    </div>, document.body);
+    </div>, anchor.current?.closest("dialog") ?? document.body);
 }
 
 export function Select({ value, onChange, options, placeholder, invalid, disabled, clearable, search, onSearch, allowOther, className, size = "md", renderValue, minWidth }: {

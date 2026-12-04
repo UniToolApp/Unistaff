@@ -15,7 +15,7 @@ def test_auth_and_roles(c):
     assert c("auth.status")["user"]["role"] == "admin"
     c("users.save", user={"username": "acc", "password": "1234", "role": "accounts"})
     c("auth.logout")
-    assert c.err("records.list", kind="employees")["code"] == "auth_required"
+    assert c("auth.status")["user"]["role"] == "admin"  # single local user: signed straight back in
     assert c.err("auth.login", username="acc", password="nope")["code"] == "bad_login"
     c("auth.login", username="acc", password="1234")
     assert c("records.list", kind="employees")["total"] == 0  # read allowed
@@ -228,3 +228,17 @@ def test_rules_edit(c):
     assert run["lines"][0]["nominal"] == round(296000 * 0.6)
     c("rules.reset", section="payroll")
     assert c("rules.get")["payroll"]["eveningPct"] == 50
+
+
+def test_single_local_user_needs_no_sign_in(tmp_path):
+    from unistaff.rpc.server import Dispatcher
+    d = Dispatcher(tmp_path)
+    st = d.handle({"id": 1, "method": "auth.status", "params": {}})["result"]
+    assert st["needsSetup"] is False and st["user"]["role"] == "admin"
+    # any call works straight away, and is audited under the local owner
+    r = d.handle({"id": 2, "method": "records.save", "params": {"kind": "employees", "record": {"full_name": "موظف تجريبي", "degree": "bachelor", "job_title": "مهندس"}}})
+    assert "result" in r, r
+    log = d.handle({"id": 3, "method": "audit.list", "params": {}})["result"]
+    assert log["rows"][0]["username"] == "owner"
+    # the owner account has no usable password
+    assert "error" in d.handle({"id": 4, "method": "auth.login", "params": {"username": "owner", "password": ""}})

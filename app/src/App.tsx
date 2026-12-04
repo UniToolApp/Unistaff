@@ -15,7 +15,6 @@ import { useSession } from "./lib/session";
 import { hideSplash } from "./lib/splash";
 import { useAutoUpdateCheck, useUpdateState } from "./lib/updates";
 import { cn } from "./lib/utils";
-import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 
 const PAGES: Record<string, React.LazyExoticComponent<(p: { route: string[] }) => React.ReactNode>> = {
@@ -47,7 +46,7 @@ export default function App() {
   useEffect(() => { if (session.ready || down) hideSplash(); }, [session.ready, down]);
   if (down) return <><TitleBar version={version} /><EngineDown detail={down} onRestarted={() => { setDown(null); void session.refresh(); }} /></>;
   if (!session.ready) return null;
-  if (!session.user) return <><TooltipLayer /><TitleBar version={version} /><Login /></>;
+  if (!session.user) return null; // the engine signs in the single local user by itself
   return <Shell version={version} />;
 }
 

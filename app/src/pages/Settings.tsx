@@ -1,4 +1,4 @@
-import { ArchiveRestore, DatabaseBackup, Eye, EyeOff, FolderOpen, GripVertical, KeyRound, LogOut, Plus, RotateCcw, Save, Trash } from "lucide-react";
+import { ArchiveRestore, DatabaseBackup, Eye, EyeOff, FolderOpen, GripVertical, Plus, RotateCcw, Save, Trash } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader, PageHeader } from "../components/ui/card";
@@ -20,7 +20,7 @@ import { useTheme, type Accent, type Backdrop, type Density, type Motion, type N
 import { useAsync } from "../lib/useAsync";
 import { cn, fmtBytes, fmtDateTime } from "../lib/utils";
 
-type Sec = "appearance" | "nav" | "language" | "data" | "rules" | "templates" | "account" | "about";
+type Sec = "appearance" | "nav" | "language" | "data" | "rules" | "templates" | "about";
 
 export default function Settings({ route }: { route: string[] }) {
   const { t } = useI18n();
@@ -30,7 +30,7 @@ export default function Settings({ route }: { route: string[] }) {
     { id: "appearance", label: "set.appearance" }, { id: "nav", label: "set.nav" }, { id: "language", label: "set.language" },
     ...(can("admin") ? [{ id: "data" as Sec, label: "set.data" as Key }] : []),
     ...(admin ? [{ id: "rules" as Sec, label: "set.rules" as Key }, { id: "templates" as Sec, label: "set.templates" as Key }] : []),
-    { id: "account", label: "set.account" }, { id: "about", label: "set.about" },
+    { id: "about", label: "set.about" },
   ];
   const sec = secs.find((s) => s.id === route[1])?.id ?? "appearance";
   return (
@@ -50,7 +50,6 @@ export default function Settings({ route }: { route: string[] }) {
           {sec === "data" && <Data />}
           {sec === "rules" && <Rules />}
           {sec === "templates" && <Templates />}
-          {sec === "account" && <Account />}
           {sec === "about" && <About />}
         </div>
       </div>
@@ -433,40 +432,6 @@ function Templates() {
         ) : <EmptyState small title={t("c.nothing")} />}
       </div>
     </Card>
-  );
-}
-
-function Account() {
-  const { t } = useI18n();
-  const toast = useToast();
-  const { user, signOut } = useSession();
-  const [pw, setPw] = useState({ old: "", new: "", confirm: "" });
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const change = async () => {
-    if (pw.new !== pw.confirm) { setErr(t("auth.mismatch")); return; }
-    setBusy(true);
-    try { await call("auth.changePassword", { old: pw.old, new: pw.new }); toast.success(t("auth.pwChanged")); setPw({ old: "", new: "", confirm: "" }); setErr(null); }
-    catch (e) { setErr(errorText(t, e)); } finally { setBusy(false); }
-  };
-  return (
-    <>
-      <Card>
-        <CardHeader title={t("set.account")} />
-        <Row label={t("set.signedAs", { name: user?.full_name ?? "" })} hint={user ? `${user.username} · ${t(`usr.role.${user.role}` as Key)}` : undefined}>
-          <Button onClick={() => void signOut()}><LogOut />{t("a.signOut")}</Button>
-        </Row>
-      </Card>
-      <Card>
-        <CardHeader title={t("auth.changePw")} />
-        <form className="grid max-w-md gap-4 p-5" onSubmit={(e) => { e.preventDefault(); void change(); }}>
-          <Field label={t("auth.oldPw")}><Input type="password" dir="ltr" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
-          <Field label={t("auth.newPw")}><Input type="password" dir="ltr" autoComplete="new-password" value={pw.new} onChange={(e) => setPw({ ...pw, new: e.target.value })} /></Field>
-          <Field label={t("auth.confirm")} error={err}><Input type="password" dir="ltr" autoComplete="new-password" invalid={!!err} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
-          <div><Button type="submit" variant="primary" loading={busy} disabled={!pw.old || !pw.new}><KeyRound />{t("auth.changePw")}</Button></div>
-        </form>
-      </Card>
-    </>
   );
 }
 

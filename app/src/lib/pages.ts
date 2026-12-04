@@ -1,6 +1,6 @@
 import {
   Archive, Award, Briefcase, CalendarDays, ChartColumn, ClipboardCheck, Clock, FileText, GraduationCap, LayoutDashboard,
-  ListTodo, RefreshCw, Settings, ShieldCheck, TrendingUp, Users, Wallet, HandCoins, type LucideIcon,
+  ListTodo, RefreshCw, Settings, History, TrendingUp, Users, Wallet, HandCoins, type LucideIcon,
 } from "lucide-react";
 import type { Key } from "./i18n";
 
@@ -23,7 +23,7 @@ export const PAGES: PageDef[] = [
   { id: "tasks", icon: ListTodo, group: "work", perm: "hr", label: "nav.tasks" },
   { id: "archive", icon: Archive, group: "work", perm: "hr", label: "nav.archive" },
   { id: "reports", icon: ChartColumn, group: "work", perm: null, label: "nav.reports" },
-  { id: "users", icon: ShieldCheck, group: "system", perm: "admin", label: "nav.users" },
+  { id: "users", icon: History, group: "system", perm: "admin", label: "nav.users" },
   { id: "settings", icon: Settings, group: "system", perm: null, label: "nav.settings", locked: true },
   { id: "updates", icon: RefreshCw, group: "system", perm: null, label: "nav.updates" },
 ];

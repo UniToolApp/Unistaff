@@ -30,7 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus(s);
   }, [setStatus]);
   useEffect(() => { refresh().catch(() => setSt((x) => ({ ...x, ready: true }))); }, [refresh]);
-  useEffect(() => onAuthLost(() => setSt((x) => ({ ...x, user: null, perms: {} }))), []);
+  useEffect(() => onAuthLost(() => { void refresh(); }), [refresh]);
   const can = useCallback((group: string | null, level: "read" | "write" = "read") => {
     if (!st.user) return false;
     if (!group) return true;

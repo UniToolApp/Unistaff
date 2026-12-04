@@ -1,0 +1,21 @@
+name: مشكلة / Bug
+description: شيء لا يعمل كما يجب
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: ماذا حدث؟ / What happened?
+      description: الخطوات، وما توقعته، وما ظهر فعلاً
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: الإصدار / Version
+      description: من الإعدادات ← حول البرنامج
+  - type: textarea
+    id: log
+    attributes:
+      label: التفاصيل التقنية / Technical details
+      description: إن ظهرت رسالة «المحرك متوقف» انسخ تفاصيلها هنا. لا تضع بيانات موظفين حقيقية.
+      render: text

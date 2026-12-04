@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f8a5f"/><stop offset="1" stop-color="#1c5a3c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e9c46a"/><stop offset="0.5" stop-color="#f6dc93"/><stop offset="1" stop-color="#d4a73c"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef3ef"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0b2a1b" flood-opacity=".35"/></filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#tile)"/>
+  <rect x="64" y="704" width="896" height="72" fill="url(#gold)" opacity=".95"/>
+  <g filter="url(#sh)">
+    <rect x="232" y="250" width="560" height="400" rx="56" fill="url(#card)"/>
+    <rect x="232" y="250" width="560" height="84" rx="56" fill="#e9c46a"/>
+    <rect x="232" y="300" width="560" height="34" fill="#e9c46a"/>
+    <rect x="452" y="276" width="120" height="22" rx="11" fill="#1c5a3c" opacity=".55"/>
+    <circle cx="372" cy="470" r="62" fill="#2f8a5f"/>
+    <path d="M286 612c8-58 44-90 86-90s78 32 86 90z" fill="#2f8a5f"/>
+    <rect x="500" y="420" width="220" height="30" rx="15" fill="#1c5a3c"/>
+    <rect x="500" y="480" width="180" height="24" rx="12" fill="#9bb8a8"/>
+    <rect x="500" y="530" width="200" height="24" rx="12" fill="#9bb8a8"/>
+  </g>
+</svg>

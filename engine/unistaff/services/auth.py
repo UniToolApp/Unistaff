@@ -32,8 +32,23 @@ def _public(u: dict) -> dict:
 
 
 def ensure_bootstrap(ctx: Ctx) -> None:
-    """Nothing to create: the first run shows the 'create the administrator' screen."""
+    """Nothing to create up front; the local owner is made on first use (see ``local_owner``)."""
     return None
+
+
+def local_owner(ctx: Ctx) -> dict:
+    """UniStaff is used by one person on one computer: no sign-in, no password.
+
+    The first call creates a single administrator account (with an unusable password) and every
+    call runs as it. Changes are still written to the audit log under this account.
+    """
+    u = ctx.db.one("SELECT * FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
+    if not u:
+        uid = ctx.db.ex("INSERT INTO users(username,full_name,role,password_hash,active,created_at) VALUES(?,?,?,?,1,?)",
+                        ("owner", "مدير القسم", "admin", "!" + os.urandom(16).hex(), now()))
+        u = ctx.db.one("SELECT * FROM users WHERE id=?", (uid,))
+    ctx.user = u
+    return u
 
 
 def _validate_pw(pw: str) -> None:
@@ -43,8 +58,9 @@ def _validate_pw(pw: str) -> None:
 
 @rpc("auth.status", public=True, unlocked=True)
 def status(ctx: Ctx) -> dict:
-    n = ctx.db.val("SELECT COUNT(*) FROM users")
-    return {"needsSetup": n == 0, "user": _public(ctx.user) if ctx.user else None,
+    if not ctx.user:
+        local_owner(ctx)
+    return {"needsSetup": False, "user": _public(ctx.user) if ctx.user else None,
             "permissions": {g: ROLES.get(ctx.user["role"], {}).get(g) for g in ("hr", "finance", "admin")} if ctx.user else {}}
 
 

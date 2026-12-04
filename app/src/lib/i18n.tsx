@@ -30,7 +30,7 @@ const D = {
   "nav.tasks": ["المهام", "Tasks"],
   "nav.archive": ["الأرشيف", "Archive"],
   "nav.reports": ["التقارير", "Reports"],
-  "nav.users": ["المستخدمون والسجل", "Users & log"],
+  "nav.users": ["سجل العمليات", "Activity log"],
   "nav.settings": ["الإعدادات", "Settings"],
   "nav.updates": ["التحديثات", "Updates"],
 
@@ -201,7 +201,7 @@ const D = {
   "rep.title": ["التقارير والإحصائيات", "Reports and analytics"], "rep.sub": ["اختر تقريراً، راجعه، ثم صدّره إلى Excel أو PDF", "Pick a report, review it, export it to Excel or PDF"],
   "rep.run": ["عرض التقرير", "Show report"], "rep.pick": ["اختر تقريراً من القائمة", "Pick a report from the list"],
 
-  "usr.title": ["المستخدمون وسجل العمليات", "Users and audit log"], "usr.sub": ["الحسابات والصلاحيات وكل تعديل أو حذف تم في النظام", "Accounts, roles, and every change made"],
+  "usr.title": ["المستخدمون وسجل العمليات", "Users and audit log"], "usr.sub": ["كل إضافة وتعديل وحذف تم في البرنامج، مع القيم قبل التعديل وبعده", "Every addition, change and deletion, with the values before and after"],
   "usr.users": ["المستخدمون", "Users"], "usr.audit": ["سجل العمليات", "Audit log"], "usr.new": ["مستخدم جديد", "New user"],
   "usr.username": ["اسم المستخدم", "Username"], "usr.fullName": ["الاسم", "Name"], "usr.role": ["الصلاحية", "Role"], "usr.password": ["كلمة المرور", "Password"],
   "usr.passwordKeep": ["اتركها فارغة للإبقاء على الحالية", "Leave empty to keep the current one"], "usr.active": ["فعّال", "Active"],

@@ -1,0 +1,9 @@
+name: اقتراح / Feature request
+description: ميزة أو تحسين
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: ما الذي تحتاجه؟ / What do you need?
+    validations: { required: true }

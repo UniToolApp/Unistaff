@@ -139,7 +139,8 @@ class Dispatcher:
         if not m:
             raise ServiceError("unknown_method", f"Unknown method {method}")
         if not m.public and not self.ctx.user:
-            raise ServiceError("auth_required", "Sign in first")
+            from ..services.auth import local_owner
+            local_owner(self.ctx)  # single local user: no sign-in
         if m.perm:
             self.ctx.require(*m.perm)
         if not m.unlocked and self.ctx.job_lock.locked() and m.perm and m.perm[1] == "write":
@@ -237,9 +238,6 @@ def serve_web(dispatcher: Dispatcher, host: str, port: int, ui_dir: Path | None)
 
         def _file(self):
             from ..services import files
-            if not dispatcher.ctx.user:
-                self.send_error(403)
-                return
             try:
                 att_id = int(self.path.split("/")[2].split("?")[0])
                 p = files.path_of(dispatcher.ctx, att_id)

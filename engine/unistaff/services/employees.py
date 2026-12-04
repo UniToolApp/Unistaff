@@ -63,10 +63,18 @@ def _header_map(headers: list[str]) -> dict[int, str]:
     return out
 
 
+# common spellings people type in spreadsheets (feminine forms, short forms)
+_ALIASES = {"دائم": "permanent", "ملاك": "permanent", "عزباء": "single", "متزوجة": "married", "مطلقة": "divorced",
+            "أرملة": "widowed", "مستمرة": "active", "متقاعدة": "retired", "منقولة": "transferred", "صباحي": "morning",
+            "مسائي": "evening", "ذكر": "male", "انثى": "female", "أنثى": "female"}
+
+
 def _option_value(field, v):
     if v is None:
         return None
     s = str(v).strip()
+    if _ALIASES.get(s) in field.options:
+        return _ALIASES[s]
     if s in field.options:
         return s
     for key, (ar, en) in OPTIONS.items():
