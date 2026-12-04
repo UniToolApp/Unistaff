@@ -1,0 +1,302 @@
+"""Monthly payroll.
+
+Each employee gets one line per shift.  Bachelor's degree holders working the evening shift
+(``shift`` = evening or both) get a separate **evening** line with its own salary; everyone
+else gets a single **morning** line.  Deductions follow the rules in Settings → Rules.
+"""
+from __future__ import annotations
+
+import calendar
+import json
+from datetime import date
+
+from ..db import now
+from ..rpc.server import Ctx, ServiceError, rpc
+from .audit import audit
+from .records import MONTH_RE, parse_date
+from .rules import get_rules
+
+
+def _month_bounds(month: str) -> tuple[date, date]:
+    if not MONTH_RE.match(month or ""):
+        raise ServiceError("invalid", "Month must be YYYY-MM", {"field": "month"})
+    y, m = int(month[:4]), int(month[5:])
+    return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+
+
+def _overlap_days(a: str, b: str, lo: date, hi: date) -> int:
+    s, e = parse_date(a), parse_date(b) or parse_date(a)
+    if not s:
+        return 0
+    s, e = max(s, lo), min(e, hi)
+    return max(0, (e - s).days + 1)
+
+
+def shifts_of(emp: dict) -> list[str]:
+    if emp.get("degree") == "bachelor" and emp.get("shift") in ("evening", "both"):
+        return ["morning", "evening"] if emp["shift"] == "both" else ["evening"]
+    return ["morning"]
+
+
+def _applies(item_shift: str | None, line_shift: str) -> bool:
+    return (item_shift or "morning") in (line_shift, "both")
+
+
+def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None) -> list[dict]:
+    rules = rules or get_rules(ctx)
+    pr = rules["payroll"]
+    lo, hi = _month_bounds(month)
+    items = ctx.db.q("SELECT * FROM payroll_items WHERE employee_id=? AND deleted_at IS NULL AND (recurring=1 OR month=?)",
+                     (emp["id"], month))
+    leaves = ctx.db.q("SELECT * FROM leaves WHERE employee_id=? AND leave_type='unpaid' AND status='approved' AND deleted_at IS NULL "
+                      "AND start_date<=? AND end_date>=?", (emp["id"], hi.isoformat(), lo.isoformat()))
+    att = ctx.db.q("SELECT * FROM attendance WHERE employee_id=? AND approved=1 AND deleted_at IS NULL AND date BETWEEN ? AND ?",
+                   (emp["id"], lo.isoformat(), hi.isoformat()))
+    lines = []
+    base = float(emp.get("nominal_salary") or 0)
+    for shift in shifts_of(emp):
+        detail: list[dict] = []
+        if shift == "morning":
+            nominal = base
+            with_allow = True
+            with_retire = True
+        else:
+            nominal = float(emp.get("evening_salary") or round(base * pr["eveningPct"] / 100))
+            with_allow = bool(pr["eveningAllowances"])
+            with_retire = bool(pr["eveningRetirement"])
+        allowances = 0.0
+        if with_allow:
+            pct = float(pr["certificatePct"].get(emp.get("degree") or "", 0))
+            if pct:
+                a = round(nominal * pct / 100)
+                detail.append({"type": "allowance", "code": "certificate", "amount": a, "pct": pct})
+                allowances += a
+            if emp.get("marital_status") == "married" and pr["maritalAllowance"]:
+                detail.append({"type": "allowance", "code": "marital", "amount": pr["maritalAllowance"]})
+                allowances += pr["maritalAllowance"]
+            kids = min(int(emp.get("children_count") or 0), int(pr["maxChildren"]))
+            if kids and pr["childAllowance"]:
+                a = kids * pr["childAllowance"]
+                detail.append({"type": "allowance", "code": "children", "amount": a, "count": kids})
+                allowances += a
+        rewards = 0.0
+        manual_ded: list[dict] = []
+        for it in items:
+            if not _applies(it["shift"], shift):
+                continue
+            amt = float(it["amount"] or 0) + round(nominal * float(it["percent"] or 0) / 100)
+            if not amt:
+                continue
+            if it["item_type"] == "allowance":
+                allowances += amt
+                detail.append({"type": "allowance", "code": "item", "name": it["name"], "amount": amt, "item_id": it["id"]})
+            elif it["item_type"] == "reward":
+                rewards += amt
+                detail.append({"type": "reward", "code": "reward", "name": it["name"], "amount": amt, "item_id": it["id"]})
+            else:
+                manual_ded.append({"type": "deduction", "code": it["item_type"], "name": it["name"], "amount": amt, "item_id": it["id"]})
+        gross = nominal + allowances + rewards
+        daily = (nominal + allowances) / float(pr["dayBase"] or 30)
+        deductions = 0.0
+        if with_retire and pr["retirementPct"]:
+            a = round(nominal * pr["retirementPct"] / 100)
+            detail.append({"type": "deduction", "code": "retirement", "amount": a, "pct": pr["retirementPct"]})
+            deductions += a
+        if pr["taxPct"]:
+            a = round(gross * pr["taxPct"] / 100)
+            detail.append({"type": "deduction", "code": "tax", "amount": a, "pct": pr["taxPct"]})
+            deductions += a
+        if rules["leave"]["unpaidDeducts"]:
+            days = sum(_overlap_days(l["start_date"], l["end_date"], lo, hi) for l in leaves if _applies(l["shift"] or "both", shift))
+            if days:
+                a = round(daily * days)
+                detail.append({"type": "deduction", "code": "unpaid_leave", "amount": a, "days": days})
+                deductions += a
+        if pr["deductApprovedAbsence"]:
+            days = sum(int(x["days"] or 1) for x in att if x["kind"] in ("absence", "interruption") and _applies(x["shift"] or "both", shift))
+            if days:
+                a = round(daily * days)
+                detail.append({"type": "deduction", "code": "absence", "amount": a, "days": days})
+                deductions += a
+        if pr["deductLate"]:
+            mins = sum(int(x["minutes"] or 0) for x in att if x["kind"] == "late" and _applies(x["shift"] or "both", shift))
+            if mins:
+                a = round(daily * mins / float(pr["workMinutesPerDay"] or 420))
+                detail.append({"type": "deduction", "code": "late", "amount": a, "minutes": mins})
+                deductions += a
+        for d in manual_ded:
+            detail.append(d)
+            deductions += d["amount"]
+        if shift == shifts_of(emp)[0]:
+            for adv in ctx.db.q("SELECT * FROM advances WHERE employee_id=? AND deleted_at IS NULL AND COALESCE(start_month,'')<=?",
+                                (emp["id"], month)):
+                paid = ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
+                                  "AND COALESCE(month,'')<>?", (adv["id"], month))
+                left = float(adv["amount"]) - float(paid)
+                if left > 0.001:
+                    a = round(min(float(adv["installment"]), left), 2)
+                    detail.append({"type": "deduction", "code": "advance", "amount": a, "advance_id": adv["id"], "remaining": left - a})
+                    deductions += a
+        deductions = min(deductions, gross)
+        lines.append({"employee_id": emp["id"], "shift": shift, "nominal": nominal, "allowances": allowances, "rewards": rewards,
+                      "gross": gross, "deductions": deductions, "net": round(gross - deductions, 2), "detail": detail})
+    return lines
+
+
+def _run(ctx: Ctx, month: str) -> dict | None:
+    return ctx.db.one("SELECT * FROM payroll_runs WHERE month=?", (month,))
+
+
+def _totals(ctx: Ctx, run_id: int) -> dict:
+    r = ctx.db.one("SELECT COUNT(DISTINCT employee_id) employees, COUNT(*) lines, COALESCE(SUM(nominal),0) nominal, "
+                   "COALESCE(SUM(allowances),0) allowances, COALESCE(SUM(rewards),0) rewards, COALESCE(SUM(gross),0) gross, "
+                   "COALESCE(SUM(deductions),0) deductions, COALESCE(SUM(net),0) net FROM payroll_lines WHERE run_id=?", (run_id,))
+    by = {s["shift"]: s for s in ctx.db.q("SELECT shift, COUNT(*) n, COALESCE(SUM(net),0) net, COALESCE(SUM(gross),0) gross "
+                                          "FROM payroll_lines WHERE run_id=? GROUP BY shift", (run_id,))}
+    return {**r, "byShift": by}
+
+
+@rpc("payroll.generate", perm=("finance", "write"))
+def generate(ctx: Ctx, month: str) -> dict:
+    _month_bounds(month)
+    run = _run(ctx, month)
+    if run and run["status"] == "approved":
+        raise ServiceError("approved", "This month is approved; reopen it first")
+    rules = get_rules(ctx)
+    emps = ctx.db.q("SELECT * FROM employees WHERE deleted_at IS NULL AND status='active' ORDER BY full_name")
+    with ctx.db.tx():
+        if run:
+            ctx.db.ex("DELETE FROM payroll_lines WHERE run_id=?", (run["id"],))
+            run_id = run["id"]
+        else:
+            run_id = ctx.db.ex("INSERT INTO payroll_runs(month,status,created_at) VALUES(?,?,?)", (month, "draft", now()))
+        for e in emps:
+            for ln in compute_employee(ctx, e, month, rules):
+                ctx.db.ex("INSERT INTO payroll_lines(run_id,employee_id,shift,nominal,allowances,rewards,gross,deductions,net,detail) "
+                          "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                          (run_id, ln["employee_id"], ln["shift"], ln["nominal"], ln["allowances"], ln["rewards"], ln["gross"],
+                           ln["deductions"], ln["net"], json.dumps(ln["detail"], ensure_ascii=False)))
+        t = _totals(ctx, run_id)
+        ctx.db.ex("UPDATE payroll_runs SET totals=?, created_at=? WHERE id=?", (json.dumps(t), now(), run_id))
+        audit(ctx, "generate", "payroll", run_id, month, None, t)
+    return get(ctx, month)
+
+
+@rpc("payroll.get", perm=("finance", "read"), unlocked=True)
+def get(ctx: Ctx, month: str, shift: str = "", q: str = "") -> dict:
+    run = _run(ctx, month)
+    if not run:
+        return {"month": month, "run": None, "lines": [], "totals": None}
+    where, args = ["l.run_id=?"], [run["id"]]
+    if shift:
+        where.append("l.shift=?")
+        args.append(shift)
+    if q:
+        where.append("(e.full_name LIKE ? OR e.emp_no LIKE ?)")
+        args += [f"%{q}%", f"%{q}%"]
+    lines = ctx.db.q("SELECT l.*, e.full_name employee_name, e.emp_no employee_no, e.degree, e.grade, e.stage, e.department "
+                     f"FROM payroll_lines l JOIN employees e ON e.id=l.employee_id WHERE {' AND '.join(where)} "
+                     "ORDER BY e.full_name, l.shift DESC", args)
+    for ln in lines:
+        ln["detail"] = json.loads(ln["detail"] or "[]")
+    return {"month": month, "run": run, "lines": lines, "totals": _totals(ctx, run["id"])}
+
+
+@rpc("payroll.months", perm=("finance", "read"), unlocked=True)
+def months(ctx: Ctx) -> list[dict]:
+    rows = ctx.db.q("SELECT id, month, status, created_at, approved_at, approved_by, totals FROM payroll_runs ORDER BY month DESC")
+    for r in rows:
+        r["totals"] = json.loads(r["totals"] or "null")
+    return rows
+
+
+@rpc("payroll.approve", perm=("finance", "write"))
+def approve(ctx: Ctx, month: str) -> dict:
+    run = _run(ctx, month)
+    if not run:
+        raise ServiceError("not_found", "Generate the payroll first")
+    if run["status"] == "approved":
+        return get(ctx, month)
+    with ctx.db.tx():
+        for ln in ctx.db.q("SELECT * FROM payroll_lines WHERE run_id=?", (run["id"],)):
+            for d in json.loads(ln["detail"] or "[]"):
+                if d.get("code") == "advance":
+                    ctx.db.ex("INSERT INTO advance_payments(advance_id,employee_id,amount,date,month,notes,created_at,updated_at,created_by) "
+                              "VALUES(?,?,?,?,?,?,?,?,?)",
+                              (d["advance_id"], ln["employee_id"], d["amount"], date.today().isoformat(), month, "payroll", now(), now(),
+                               ctx.username))
+        ctx.db.ex("UPDATE payroll_runs SET status='approved', approved_at=?, approved_by=? WHERE id=?", (now(), ctx.username, run["id"]))
+        audit(ctx, "approve", "payroll", run["id"], month)
+    return get(ctx, month)
+
+
+@rpc("payroll.reopen", perm=("admin", "write"))
+def reopen(ctx: Ctx, month: str) -> dict:
+    run = _run(ctx, month)
+    if not run:
+        raise ServiceError("not_found", "No payroll for this month")
+    with ctx.db.tx():
+        ctx.db.ex("DELETE FROM advance_payments WHERE month=? AND notes='payroll'", (month,))
+        ctx.db.ex("UPDATE payroll_runs SET status='draft', approved_at=NULL, approved_by=NULL WHERE id=?", (run["id"],))
+        audit(ctx, "reopen", "payroll", run["id"], month)
+    return get(ctx, month)
+
+
+@rpc("payroll.delete", perm=("finance", "write"))
+def delete(ctx: Ctx, month: str) -> bool:
+    run = _run(ctx, month)
+    if not run:
+        return False
+    if run["status"] == "approved":
+        raise ServiceError("approved", "Reopen the month before deleting it")
+    with ctx.db.tx():
+        ctx.db.ex("DELETE FROM payroll_lines WHERE run_id=?", (run["id"],))
+        ctx.db.ex("DELETE FROM payroll_runs WHERE id=?", (run["id"],))
+        audit(ctx, "delete", "payroll", run["id"], month)
+    return True
+
+
+@rpc("payroll.preview", perm=("finance", "read"), unlocked=True)
+def preview(ctx: Ctx, employee_id: int, month: str) -> list[dict]:
+    emp = ctx.db.one("SELECT * FROM employees WHERE id=?", (employee_id,))
+    if not emp:
+        raise ServiceError("not_found", "Employee not found")
+    return compute_employee(ctx, emp, month)
+
+
+@rpc("payroll.compare", perm=("finance", "read"), unlocked=True)
+def compare(ctx: Ctx, a: str, b: str) -> dict:
+    ra, rb = _run(ctx, a), _run(ctx, b)
+    if not ra or not rb:
+        raise ServiceError("not_found", "Both months must have a payroll")
+    sql = ("SELECT employee_id, SUM(net) net, SUM(gross) gross, SUM(deductions) deductions FROM payroll_lines "
+           "WHERE run_id=? GROUP BY employee_id")
+    xa = {r["employee_id"]: r for r in ctx.db.q(sql, (ra["id"],))}
+    xb = {r["employee_id"]: r for r in ctx.db.q(sql, (rb["id"],))}
+    ids = set(xa) | set(xb)
+    names = {e["id"]: e for e in ctx.db.q(
+        f"SELECT id, full_name, emp_no FROM employees WHERE id IN ({','.join('?' * len(ids)) or 'NULL'})", list(ids))}
+    rows = []
+    for i in ids:
+        na = (xa.get(i) or {}).get("net") or 0
+        nb = (xb.get(i) or {}).get("net") or 0
+        rows.append({"employee_id": i, "employee_name": names.get(i, {}).get("full_name"), "employee_no": names.get(i, {}).get("emp_no"),
+                     "a": na, "b": nb, "diff": round(nb - na, 2)})
+    rows.sort(key=lambda r: -abs(r["diff"]))
+    return {"a": a, "b": b, "rows": rows, "totalA": sum(r["a"] for r in rows), "totalB": sum(r["b"] for r in rows)}
+
+
+@rpc("payroll.history", perm=("finance", "read"), unlocked=True)
+def history(ctx: Ctx, employee_id: int) -> list[dict]:
+    return ctx.db.q("SELECT r.month, r.status, l.shift, l.nominal, l.allowances, l.rewards, l.gross, l.deductions, l.net "
+                    "FROM payroll_lines l JOIN payroll_runs r ON r.id=l.run_id WHERE l.employee_id=? ORDER BY r.month DESC, l.shift DESC",
+                    (employee_id,))
+
+
+@rpc("payroll.log", perm=("finance", "read"), unlocked=True)
+def salary_log(ctx: Ctx, employee_id: int | None = None, limit: int = 300) -> list[dict]:
+    if employee_id:
+        return ctx.db.q("SELECT s.*, e.full_name employee_name FROM salary_log s LEFT JOIN employees e ON e.id=s.employee_id "
+                        "WHERE s.employee_id=? ORDER BY s.id DESC LIMIT ?", (employee_id, limit))
+    return ctx.db.q("SELECT s.*, e.full_name employee_name FROM salary_log s LEFT JOIN employees e ON e.id=s.employee_id "
+                    "ORDER BY s.id DESC LIMIT ?", (limit,))

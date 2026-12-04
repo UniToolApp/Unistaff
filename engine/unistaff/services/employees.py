@@ -1,0 +1,158 @@
+"""The employee file: everything about one employee in one place, plus Excel/CSV import."""
+from __future__ import annotations
+
+import base64
+import csv
+import io
+from pathlib import Path
+
+from ..labels import FIELDS, OPTIONS
+from ..rpc.server import Ctx, ServiceError, rpc
+from ..schema import KINDS
+from .audit import audit
+from .career import career_for
+from .leave import balance_for
+
+TIMELINE_KINDS = [k for k, v in KINDS.items() if v.field("employee_id") and k not in ("advance_payments",)]
+
+
+@rpc("employees.profile", perm=("hr", "read"), unlocked=True)
+def profile(ctx: Ctx, id: int) -> dict:
+    from .records import get_record
+    emp = get_record(ctx, "employees", id)
+    timeline: list[dict] = []
+    counts: dict[str, int] = {}
+    for name in TIMELINE_KINDS:
+        k = KINDS[name]
+        if not ctx.can(k.group):
+            continue
+        rows = ctx.db.q(f"SELECT * FROM {name} WHERE employee_id=? AND deleted_at IS NULL", (id,))
+        counts[name] = len(rows)
+        for r in rows:
+            timeline.append({"kind": name, "id": r["id"], "date": r.get(k.date) if k.date else (str(r.get("year")) if r.get("year") else None),
+                             "title": r.get(k.title), "type": r.get("kind") or r.get("doc_type") or r.get("leave_type") or r.get("role")
+                             or r.get("item_type"), "status": r.get("status"), "doc_id": r.get("doc_id")})
+    timeline.sort(key=lambda x: x["date"] or "", reverse=True)
+    out = {"employee": emp, "career": career_for(ctx, emp), "timeline": timeline, "counts": counts}
+    out["leave"] = balance_for(ctx, id)
+    if ctx.can("finance"):
+        from .payroll import compute_employee, history
+        from datetime import date
+        out["salary"] = compute_employee(ctx, emp, date.today().strftime("%Y-%m"))
+        out["payrollHistory"] = history(ctx, id)[:24]
+        out["salaryLog"] = ctx.db.q("SELECT * FROM salary_log WHERE employee_id=? ORDER BY id DESC LIMIT 50", (id,))
+    return out
+
+
+# ------------------------------------------------------------------ import
+EMP_FIELDS = [f for f in KINDS["employees"].fields]
+
+
+def _header_map(headers: list[str]) -> dict[int, str]:
+    alias: dict[str, str] = {}
+    for f in EMP_FIELDS:
+        alias[f.key.lower()] = f.key
+        if f.key in FIELDS:
+            alias[FIELDS[f.key][0].strip()] = f.key
+            alias[FIELDS[f.key][1].strip().lower()] = f.key
+    out = {}
+    for i, h in enumerate(headers):
+        key = alias.get(str(h or "").strip()) or alias.get(str(h or "").strip().lower())
+        if key:
+            out[i] = key
+    return out
+
+
+def _option_value(field, v):
+    if v is None:
+        return None
+    s = str(v).strip()
+    if s in field.options:
+        return s
+    for key, (ar, en) in OPTIONS.items():
+        if key in field.options and s in (ar, en, en.lower()):
+            return key
+    return s
+
+
+def _read_table(path: str | None, data: str | None, name: str) -> list[list]:
+    suffix = Path(name or path or "").suffix.lower()
+    raw = base64.b64decode(data) if data else Path(path).read_bytes()
+    if suffix in (".xlsx", ".xlsm"):
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        ws = wb.worksheets[0]
+        return [list(r) for r in ws.iter_rows(values_only=True)]
+    if suffix in (".csv", ".txt"):
+        text = raw.decode("utf-8-sig", "replace")
+        return [row for row in csv.reader(io.StringIO(text))]
+    raise ServiceError("unsupported_file", "Use an .xlsx or .csv file", {"name": name})
+
+
+@rpc("employees.importPreview", perm=("hr", "write"))
+def import_preview(ctx: Ctx, path: str | None = None, data: str | None = None, name: str = "") -> dict:
+    from datetime import date, datetime
+    from .records import clean
+    table = [r for r in _read_table(path, data, name) if any(c not in (None, "") for c in r)]
+    if not table:
+        raise ServiceError("empty_file", "The file is empty")
+    hmap = _header_map(table[0])
+    if "full_name" not in hmap.values():
+        raise ServiceError("no_name_column", "No full-name column found", {"headers": [str(h) for h in table[0]]})
+    rows, ok = [], 0
+    for n, r in enumerate(table[1:], start=2):
+        rec: dict = {}
+        for i, key in hmap.items():
+            v = r[i] if i < len(r) else None
+            f = KINDS["employees"].field(key)
+            if isinstance(v, (datetime, date)):
+                v = v.strftime("%Y-%m-%d")
+            elif isinstance(v, float) and v.is_integer():
+                v = int(v)
+            if f and f.type == "select":
+                v = _option_value(f, v)
+            rec[key] = v
+        rec.setdefault("degree", "bachelor")
+        rec.setdefault("job_title", "—")
+        try:
+            clean(ctx, KINDS["employees"], rec)
+            for key, hi in (("grade", 10), ("stage", 11)):
+                if rec.get(key) is not None and not 1 <= int(rec[key]) <= hi:
+                    raise ServiceError("invalid", key, {"field": key})
+            err = None
+            ok += 1
+        except ServiceError as e:
+            err = {"code": e.code, "field": (e.data or {}).get("field")}
+        dup = ctx.db.val("SELECT id FROM employees WHERE deleted_at IS NULL AND (full_name=? OR (emp_no IS NOT NULL AND emp_no=?))",
+                         (rec.get("full_name"), rec.get("emp_no")))
+        rows.append({"line": n, "record": rec, "error": err, "duplicate": bool(dup)})
+    return {"columns": sorted(set(hmap.values()), key=[f.key for f in EMP_FIELDS].index), "rows": rows, "ok": ok, "total": len(rows)}
+
+
+@rpc("employees.importCommit", perm=("hr", "write"))
+def import_commit(ctx: Ctx, rows: list[dict], skip_duplicates: bool = True) -> dict:
+    from .records import save_record
+    added, skipped, failed = 0, 0, []
+    for r in rows:
+        rec = r.get("record", r)
+        dup = ctx.db.val("SELECT id FROM employees WHERE deleted_at IS NULL AND (full_name=? OR (emp_no IS NOT NULL AND emp_no=?))",
+                         (rec.get("full_name"), rec.get("emp_no")))
+        if dup and skip_duplicates:
+            skipped += 1
+            continue
+        try:
+            save_record(ctx, "employees", {k: v for k, v in rec.items() if k != "id"}, force=True)
+            added += 1
+        except ServiceError as e:
+            failed.append({"line": r.get("line"), "code": e.code, "field": (e.data or {}).get("field")})
+    audit(ctx, "import", "employees", None, f"{added} added, {skipped} skipped, {len(failed)} failed")
+    return {"added": added, "skipped": skipped, "failed": failed}
+
+
+@rpc("employees.departments", unlocked=True)
+def departments(ctx: Ctx) -> dict:
+    def vals(col: str) -> list[str]:
+        return [r["v"] for r in ctx.db.q(f"SELECT DISTINCT {col} v FROM employees WHERE deleted_at IS NULL AND {col} IS NOT NULL "
+                                         f"AND {col}<>'' ORDER BY {col}")]
+    return {"department": vals("department"), "division": vals("division"), "unit": vals("unit"),
+            "job_title": vals("job_title"), "specialization": vals("specialization"), "university": vals("university")}
