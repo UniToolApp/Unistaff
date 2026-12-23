@@ -12,6 +12,7 @@ from ..labels import field_label, kind_title, option_label
 from ..rpc.server import Ctx, Job, ServiceError, rpc
 from ..schema import KINDS
 from .audit import audit
+from .records import like
 from .rules import get_rules
 
 SELECT_KEYS = {f.key for k in KINDS.values() for f in k.fields if f.type in ("select", "combo")} | {"state", "k_option"}
@@ -126,9 +127,10 @@ def _payroll(ctx, p):
     rows = [{"emp_no": l["employee_no"], "full_name": l["employee_name"], "shift": l["shift"], "nominal": l["nominal"],
              "allowances": l["allowances"], "rewards": l["rewards"], "gross": l["gross"], "deductions": l["deductions"], "net": l["net"]}
             for l in data["lines"]]
-    t = data["totals"] or {}
+    # the total line adds up the rows shown (one shift, when a shift is chosen)
+    totals = {k: round(sum(r[k] or 0 for r in rows), 2) for k in ("nominal", "allowances", "rewards", "gross", "deductions", "net")}
     return {"columns": ["emp_no", "full_name", "shift", "nominal", "allowances", "rewards", "gross", "deductions", "net"], "rows": rows,
-            "totals": {k: t.get(k) for k in ("nominal", "allowances", "rewards", "gross", "deductions", "net")}, "subtitle": month}
+            "totals": totals, "subtitle": month}
 
 
 @report("deductions", group="finance", params=["month"], wide=True)
@@ -141,7 +143,8 @@ def _deductions(ctx, p):
             if d["type"] == "deduction":
                 rows.append({"emp_no": l["employee_no"], "full_name": l["employee_name"], "shift": l["shift"],
                              "deduction_code": d.get("name") or d["code"], "amount": d["amount"]})
-    return {"columns": ["emp_no", "full_name", "shift", "deduction_code", "amount"], "rows": rows, "subtitle": month}
+    return {"columns": ["emp_no", "full_name", "shift", "deduction_code", "amount"], "rows": rows, "subtitle": month,
+            "totals": {"amount": round(sum(r["amount"] or 0 for r in rows), 2)}}
 
 
 @report("thanks", params=["date_from", "date_to"])
@@ -210,14 +213,18 @@ def _monthly(ctx, p):
     if ctx.can("hr"):
         add("ms_people", "ms_active", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active'"))
         add("ms_people", "ms_hired", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND hire_date BETWEEN ? AND ?", (lo, hi)))
-        add("ms_people", "ms_left", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status<>'active' AND updated_at BETWEEN ? AND ?",
-                                           (lo, hi + "T23:59")))
+        # the log tells when a status really changed; editing an old file must not count as leaving
+        add("ms_people", "ms_left", db.val(
+            "SELECT COUNT(DISTINCT e.id) FROM audit a JOIN employees e ON e.id=a.entity_id WHERE a.entity='employees' AND a.action='update' "
+            "AND a.ts BETWEEN ? AND ? AND json_extract(a.after,'$.status') NOT IN ('active') AND e.deleted_at IS NULL AND e.status<>'active'",
+            (lo, hi + "T23:59:59")))
         add("ms_people", "ms_evening", db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active' AND shift IN ('evening','both')"))
         lv = db.one("SELECT COUNT(*) n, COALESCE(SUM(days),0) d FROM leaves WHERE deleted_at IS NULL AND status='approved' AND start_date BETWEEN ? AND ?",
                     (lo, hi))
         add("ms_leave", "ms_leaves", lv["n"])
         add("ms_leave", "ms_leave_days", lv["d"])
-        add("ms_leave", "ms_leave_pending", db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='pending'"))
+        add("ms_leave", "ms_leave_pending", db.val("SELECT COUNT(*) FROM leaves l JOIN employees e ON e.id=l.employee_id "
+                                                   "WHERE l.deleted_at IS NULL AND e.deleted_at IS NULL AND l.status='pending'"))
         at = db.one("SELECT SUM(CASE WHEN kind='absence' THEN COALESCE(days,1) ELSE 0 END) ab, SUM(CASE WHEN kind='late' THEN 1 ELSE 0 END) lt, "
                     "SUM(CASE WHEN kind='late' THEN COALESCE(minutes,0) ELSE 0 END) lm FROM attendance WHERE deleted_at IS NULL AND date BETWEEN ? AND ?",
                     (lo, hi))
@@ -236,7 +243,7 @@ def _monthly(ctx, p):
         add("ms_career", "ms_assign_new", db.val("SELECT COUNT(*) FROM assignments WHERE deleted_at IS NULL AND start_date BETWEEN ? AND ?", (lo, hi)))
         add("ms_career", "ms_assign_end", db.val("SELECT COUNT(*) FROM assignments WHERE deleted_at IS NULL AND end_date BETWEEN ? AND ?", (lo, hi)))
         add("ms_work", "ms_tasks_done", db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status='done' AND updated_at BETWEEN ? AND ?",
-                                               (lo, hi + "T23:59")))
+                                               (lo, hi + "T23:59:59")))
         add("ms_work", "ms_tasks_open", db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress')"))
     if ctx.can("finance"):
         run = db.one("SELECT id, status, totals FROM payroll_runs WHERE month=?", (month,))
@@ -473,6 +480,8 @@ def write_xlsx(path: Path, title: str, columns: list[str], rows: list[dict], lan
             if isinstance(val, str):
                 val = " ".join(val.split())  # one space between words
             cell = ws.cell(row=r, column=ci, value=val if val != "" else None)
+            if isinstance(val, str) and val.startswith("="):
+                cell.data_type = "s"  # typed text, never a formula
             cell.font = Font(name=X_FONT, size=11)
             if i % 2 == 0:
                 cell.fill = fill(X_BAND)
@@ -677,13 +686,13 @@ def archive_search(ctx: Ctx, q: str = "", kind: str = "", employee_id: int | Non
             continue
         where, args = ["t.deleted_at IS NULL"], []
         if q:
-            terms = [f"t.{c} LIKE ?" for c in k.search]
+            terms = [f"t.{c} LIKE ? ESCAPE '\\'" for c in k.search]
             if k.field("employee_id") and name != "employees":
-                terms.append("e.full_name LIKE ?")
+                terms.append("e.full_name LIKE ? ESCAPE '\\'")
             if k.field("doc_id"):
-                terms += ["d.doc_no LIKE ?", "d.subject LIKE ?"]
+                terms += ["d.doc_no LIKE ? ESCAPE '\\'", "d.subject LIKE ? ESCAPE '\\'"]
             where.append("(" + " OR ".join(terms or ["0"]) + ")")
-            args += [f"%{q}%"] * len(terms)
+            args += [like(q)] * len(terms)
         if employee_id:
             if name == "employees":
                 where.append("t.id=?")
@@ -706,7 +715,7 @@ def archive_search(ctx: Ctx, q: str = "", kind: str = "", employee_id: int | Non
         if k.field("doc_id"):
             joins += " LEFT JOIN documents d ON d.id=t.doc_id"
         sel = "t.*" + (", e.full_name employee_name" if "employees e" in joins else "") + (", d.doc_no doc_no_" if "documents d" in joins else "")
-        for r in ctx.db.q(f"SELECT {sel} FROM {name} t{joins} WHERE {' AND '.join(where)} LIMIT ?", args + [limit]):
+        for r in ctx.db.q(f"SELECT {sel} FROM {name} t{joins} WHERE {' AND '.join(where)} ORDER BY t.{k.date or 'id'} DESC LIMIT ?", args + [limit]):
             out.append({"kind": name, "id": r["id"], "title": r.get(k.title), "date": r.get(k.date) if k.date else None,
                         "type": r.get("kind") or r.get("doc_type") or r.get("leave_type") or r.get("role") or r.get("status"),
                         "employee_id": r["id"] if name == "employees" else r.get("employee_id"),

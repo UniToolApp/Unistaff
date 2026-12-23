@@ -35,10 +35,10 @@ def detect(headers: list) -> dict[str, int]:
     found: dict[str, int] = {}
     hs = [_norm(h) for h in headers]
     for key, names in ALIASES.items():
-        for i, h in enumerate(hs):
-            if i in found.values():
-                continue
-            if h in names:
+        # the names are in order of preference: "AC-No." wins over a plain row number called "No."
+        for name in names:
+            i = next((i for i, h in enumerate(hs) if h == name and i not in found.values()), None)
+            if i is not None:
                 found[key] = i
                 break
     return found
@@ -51,8 +51,8 @@ def _minutes(v) -> int | None:
         return v.hour * 60 + v.minute
     if isinstance(v, time):
         return v.hour * 60 + v.minute
-    if isinstance(v, (int, float)) and 0 <= float(v) < 1:  # Excel time fraction
-        return round(float(v) * 24 * 60)
+    if isinstance(v, (int, float)) and (0 <= float(v) < 1 or float(v) > 20000):  # Excel time, or date and time in one number
+        return min(24 * 60 - 1, round(float(v) % 1 * 24 * 60))
     m = re.search(r"(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?|ص|م)?", str(v), re.I)
     if not m:
         return None
@@ -71,7 +71,7 @@ def _date(v) -> date | None:
         return v.date()
     if isinstance(v, date):
         return v
-    if isinstance(v, (int, float)) and float(v) > 20000:  # Excel serial date
+    if isinstance(v, (int, float)) and 20000 < float(v) < 80000:  # Excel serial date
         return date(1899, 12, 30) + timedelta(days=int(float(v)))
     s = str(v).strip()
     m = re.search(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", s)
@@ -97,6 +97,14 @@ def _id(v) -> str:
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return str(v if v is not None else "").strip().lstrip("0") or str(v or "").strip()
+
+
+def owner_of(ctx: Ctx, fingerprint_id, own_id: int | None = None) -> dict | None:
+    """The other employee who already has this ID; 007 and 7 are the same finger on the device."""
+    fid = _id(fingerprint_id)
+    return next(({"id": e["id"], "full_name": e["full_name"]} for e in ctx.db.q(
+        "SELECT id, full_name, fingerprint_id FROM employees WHERE COALESCE(fingerprint_id,'')<>'' AND id<>? AND deleted_at IS NULL", (own_id or 0,))
+        if _id(e["fingerprint_id"]) == fid), None)
 
 
 def _punches(table: list[list], cols: dict[str, int]) -> tuple[dict, dict]:
@@ -153,9 +161,10 @@ def analyse(ctx: Ctx, path: str | None, data: str | None, name: str, mapping: di
     weekend = {int(x) for x in at.get("weekend") or []}
     grace, absent_after = int(at.get("graceMinutes") or 0), int(at.get("absentAfterMinutes") or 0)
 
-    emps = ctx.db.q("SELECT id, full_name, emp_no, fingerprint_id, shift FROM employees WHERE deleted_at IS NULL AND status='active'")
+    emps = ctx.db.q("SELECT id, full_name, emp_no, fingerprint_id, shift, COALESCE(start_date, hire_date) began FROM employees WHERE deleted_at IS NULL AND status='active'")
     by_fp = {_id(e["fingerprint_id"]): e for e in emps if e.get("fingerprint_id")}
-    by_no = {_id(e["emp_no"]): e for e in emps if e.get("emp_no")}
+    # the employee number stands in only for people without a fingerprint ID of their own
+    by_no = {_id(e["emp_no"]): e for e in emps if e.get("emp_no") and not e.get("fingerprint_id")}
     by_name = {re.sub(r"\s+", " ", e["full_name"].strip()): e for e in emps}
     ids = sorted({fid for fid, _ in punches})
     match: dict[str, dict] = {}
@@ -175,7 +184,10 @@ def analyse(ctx: Ctx, path: str | None, data: str | None, name: str, mapping: di
     existing = {(r["employee_id"], r["date"]) for r in ctx.db.q(
         "SELECT employee_id, date FROM attendance WHERE deleted_at IS NULL AND kind IN ('late','absence') AND date BETWEEN ? AND ?", (lo, hi))} if days else set()
     # everyone in the file, plus everyone who has a fingerprint ID (no punch at all = absent)
-    people = {e["id"]: (fid, e) for fid, e in match.items()}
+    people: dict[int, tuple[str, dict]] = {}
+    for fid, e in match.items():
+        if e["id"] not in people or by_fp.get(fid) is e:  # known under two IDs: the saved one counts
+            people[e["id"]] = (fid, e)
     if at.get("noPunchIsAbsent", True):
         for e in emps:
             if e.get("fingerprint_id") and e["id"] not in people:
@@ -185,6 +197,8 @@ def analyse(ctx: Ctx, path: str | None, data: str | None, name: str, mapping: di
     for emp_id, (fid, e) in sorted(people.items(), key=lambda x: x[1][1]["full_name"]):
         for d in days:
             ds = d.isoformat()
+            if e.get("began") and ds < e["began"]:
+                continue  # not at work yet
             ps = punches.get((fid, d), [])
             start = _start(at, e.get("shift"))
             on_leave = any(lv["employee_id"] == emp_id and lv["start_date"] <= ds <= lv["end_date"] for lv in leaves)
@@ -220,7 +234,9 @@ def fp_link(ctx: Ctx, employee_id: int, fingerprint_id: str) -> bool:
     fid = _id(fingerprint_id)
     if not fid:
         raise ServiceError("invalid", "Fingerprint ID is empty", {"field": "fingerprint_id"})
-    other = ctx.db.one("SELECT id, full_name FROM employees WHERE fingerprint_id=? AND id<>? AND deleted_at IS NULL", (fid, employee_id))
+    if not ctx.db.val("SELECT 1 FROM employees WHERE id=? AND deleted_at IS NULL", (employee_id,)):
+        raise ServiceError("not_found", "Employee not found")
+    other = owner_of(ctx, fid, employee_id)
     if other:
         raise ServiceError("duplicate", "This fingerprint ID belongs to another employee", {"field": "fingerprint_id", "other": other})
     old = ctx.db.val("SELECT fingerprint_id FROM employees WHERE id=?", (employee_id,))
@@ -234,6 +250,7 @@ def fp_import(ctx: Ctx, rows: list[dict], approved: bool = False) -> dict:
     """Write lateness and absence for the rows the user kept. Days already recorded are skipped."""
     from .records import save_record
     added = skipped = 0
+    shifts = {e["id"]: e["shift"] for e in ctx.db.q("SELECT id, shift FROM employees")}
     for r in rows or []:
         st = r.get("status")
         if st not in ("late", "absent"):
@@ -250,6 +267,8 @@ def fp_import(ctx: Ctx, rows: list[dict], approved: bool = False) -> dict:
                "notes": "البصمة" if st == "late" or r.get("check_in") else "البصمة: لا توجد بصمة"}
         if st == "late":
             rec.update(kind="late", minutes=int(r.get("late_minutes") or 0), days=None)
+            if shifts.get(int(r["employee_id"])) == "both":
+                rec["shift"] = "morning"  # late against the morning start: not taken from the evening pay as well
         else:
             rec.update(kind="absence", days=1)
         save_record(ctx, "attendance", rec)

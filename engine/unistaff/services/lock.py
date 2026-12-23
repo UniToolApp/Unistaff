@@ -15,6 +15,10 @@ def pin_enabled(ctx: Ctx) -> bool:
     return bool((ctx.db.get_meta("lock", {}) or {}).get("pin"))
 
 
+def idle_minutes(ctx: Ctx) -> int:
+    return int((ctx.db.get_meta("lock", {}) or {}).get("idleMinutes", 10))
+
+
 def _check_pin(pin) -> str:
     pin = str(pin or "").strip()
     if not pin.isdigit() or not 4 <= len(pin) <= 8:
@@ -38,8 +42,7 @@ def _verify(ctx: Ctx, pin) -> bool:
 
 @rpc("lock.status", public=True, unlocked=True)
 def status(ctx: Ctx) -> dict:
-    meta = ctx.db.get_meta("lock", {}) or {}
-    return {"enabled": pin_enabled(ctx), "locked": ctx.pin_locked, "idleMinutes": int(meta.get("idleMinutes", 10)),
+    return {"enabled": pin_enabled(ctx), "locked": ctx.pin_locked, "idleMinutes": idle_minutes(ctx),
             "wait": max(0, int(_fails["until"] - time.time()))}
 
 

@@ -1,6 +1,7 @@
 """JSON-RPC dispatcher: method table, permissions, errors, background jobs and the transports."""
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 import threading
@@ -104,6 +105,9 @@ class Ctx:
         import time
         if not self.job_lock.acquire(blocking=False):
             raise ServiceError("busy", "Another job is running")
+        # finished jobs keep their result (a whole exported file in the browser): only the latest few are needed
+        for old in [j.id for j in self.jobs.values() if j.status != "running"][:-5]:
+            self.jobs.pop(old, None)
         job = Job(id=uuid.uuid4().hex[:12], kind=kind, started=time.time())
         self.jobs[job.id] = job
 
@@ -150,7 +154,12 @@ class Dispatcher:
             self.ctx.require(*m.perm)
         if not m.unlocked and self.ctx.job_lock.locked() and m.perm and m.perm[1] == "write":
             raise ServiceError("busy", "A background job is running")
-        return m.fn(self.ctx, **(params or {}))
+        params = params or {}
+        try:
+            inspect.signature(m.fn).bind(self.ctx, **params)
+        except TypeError as e:
+            raise ServiceError("bad_params", str(e)) from None
+        return m.fn(self.ctx, **params)
 
     def handle(self, req: dict) -> dict:
         rid = req.get("id")
@@ -159,8 +168,6 @@ class Dispatcher:
             return {"id": rid, "result": result}
         except ServiceError as e:
             return {"id": rid, "error": {"code": e.code, "message": e.message, "data": e.data}}
-        except TypeError as e:
-            return {"id": rid, "error": {"code": "bad_params", "message": str(e), "data": None}}
         except Exception as e:
             tb = traceback.format_exc()
             self.log(tb)
@@ -216,7 +223,20 @@ def serve_web(dispatcher: Dispatcher, host: str, port: int, ui_dir: Path | None)
         def log_message(self, *a):  # quiet
             pass
 
+        def _local(self) -> bool:
+            """Only pages served from this computer may call the engine: any website open in the browser can
+            send requests to localhost, and a rebound domain name would arrive with its own Host."""
+            from urllib.parse import urlsplit
+            names = {"127.0.0.1", "localhost", "::1"}
+            origin = self.headers.get("Origin")
+            if urlsplit("//" + self.headers.get("Host", "")).hostname in names and (origin is None or urlsplit(origin).hostname in names):
+                return True
+            self.send_error(403)
+            return False
+
         def do_POST(self):
+            if not self._local():
+                return
             if self.path != "/rpc":
                 self.send_error(404)
                 return
@@ -235,7 +255,7 @@ def serve_web(dispatcher: Dispatcher, host: str, port: int, ui_dir: Path | None)
 
         def do_GET(self):
             if self.path.startswith("/file/"):
-                return self._file()
+                return self._file() if self._local() else None
             if ui_dir is None:
                 self.send_error(404)
                 return
@@ -243,6 +263,9 @@ def serve_web(dispatcher: Dispatcher, host: str, port: int, ui_dir: Path | None)
 
         def _file(self):
             from ..services import files
+            if dispatcher.ctx.pin_locked:
+                self.send_error(403)
+                return
             try:
                 att_id = int(self.path.split("/")[2].split("?")[0])
                 p = files.path_of(dispatcher.ctx, att_id)
@@ -253,6 +276,7 @@ def serve_web(dispatcher: Dispatcher, host: str, port: int, ui_dir: Path | None)
             self.send_response(200)
             self.send_header("Content-Type", mimetypes.guess_type(p.name)[0] or "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(data)
 

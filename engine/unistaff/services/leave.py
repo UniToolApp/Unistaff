@@ -7,7 +7,7 @@ from ..db import now
 from ..rpc.server import Ctx, ServiceError, rpc
 from .audit import audit
 from .records import parse_date
-from .rules import get_rules
+from .rules import get_rules, rule_on
 
 
 def _used(ctx: Ctx, emp_id: int, year: int, ltype: str, status: str, exclude_id: int | None) -> int:
@@ -83,8 +83,12 @@ def leave_decide(ctx: Ctx, id: int, status: str, approved_by: str = "") -> dict:
     r = ctx.db.one("SELECT * FROM leaves WHERE id=? AND deleted_at IS NULL", (id,))
     if not r:
         raise ServiceError("not_found", "Leave not found")
-    ctx.db.ex("UPDATE leaves SET status=?, approved_by=COALESCE(NULLIF(?,''),approved_by), updated_at=? WHERE id=?",
-              (status, approved_by or ctx.user.get("full_name", ""), now(), id))
+    if status != "rejected" and r["status"] == "rejected":
+        # its days may have been given to another leave while it was rejected
+        from .hooks import check_overlap
+        check_overlap(ctx, r, id)
+    by = None if status == "pending" else approved_by or ctx.user.get("full_name") or r["approved_by"]
+    ctx.db.ex("UPDATE leaves SET status=?, approved_by=?, updated_at=? WHERE id=?", (status, by, now(), id))
     audit(ctx, "update", "leaves", id, status, {"status": r["status"]}, {"status": status})
     return ctx.db.one("SELECT * FROM leaves WHERE id=?", (id,))
 
@@ -98,6 +102,8 @@ def leave_resume(ctx: Ctx, id: int, on: str | None = None) -> dict:
     d = on or date.today().isoformat()
     if not parse_date(d):
         raise ServiceError("invalid", "Invalid date", {"field": "resumed_date"})
+    if parse_date(d) < parse_date(r["start_date"]):
+        raise ServiceError("not_started", "This leave has not started yet", {"field": "resumed_date"})
     ctx.db.ex("UPDATE leaves SET resumed_date=?, updated_at=? WHERE id=?", (d, now(), id))
     audit(ctx, "update", "leaves", id, "resume", {"resumed_date": r["resumed_date"]}, {"resumed_date": d})
     return ctx.db.one("SELECT * FROM leaves WHERE id=?", (id,))
@@ -146,9 +152,12 @@ def usage(ctx: Ctx, emp_id: int, month: str, rules: dict | None = None) -> dict:
     * hourly: hourly leaves above ``hourlyFree`` a month; in ``days`` mode every ``hourlyPerDay`` of them
       (counted through the year, so the remainder carries over) make one day's absence.
     """
-    lv = (rules or get_rules(ctx))["leave"]
+    rules = rules or get_rules(ctx)
+    lv = rules["leave"]
     lo, hi = _bounds(month)
     types = list(lv.get("limitTypes") or [])
+    if lv.get("unpaidDeducts") and rule_on(rules, "unpaidLeave"):
+        types = [t for t in types if t != "unpaid"]  # already deducted in its own month: never charged twice
     days = _leave_days(ctx, emp_id, types, lo, hi)
     limit = float(lv.get("limitDays") or 0)
     excess = 0.0
@@ -177,7 +186,8 @@ def usage(ctx: Ctx, emp_id: int, month: str, rules: dict | None = None) -> dict:
 @rpc("leave.usage", perm=("hr", "read"), unlocked=True)
 def leave_usage(ctx: Ctx, month: str, q: str = "", only: bool = False) -> dict:
     """Per employee: leave and hourly leave of ``month`` and what it takes from next month's salary."""
-    from .payroll import compute_employee
+    from .payroll import _month_bounds, compute_employee
+    _month_bounds(month)
     rules = get_rules(ctx)
     pay = next_month(month)
     out = []

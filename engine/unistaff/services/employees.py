@@ -152,7 +152,9 @@ def _read_table(path: str | None, data: str | None, name: str) -> list[list]:
         return out
     if suffix in (".csv", ".txt", ".xls", ".tsv", ".dat"):
         text = None
-        for enc in ("utf-8-sig", "utf-16", "cp1256"):
+        # UTF-16 only with its mark: without it, Arabic Windows (cp1256) files would be read as nonsense
+        utf16 = raw[:2] in (b"\xff\xfe", b"\xfe\xff")
+        for enc in ("utf-16",) if utf16 else ("utf-8-sig", "cp1256"):
             try:
                 text = raw.decode(enc)
                 break
@@ -161,9 +163,9 @@ def _read_table(path: str | None, data: str | None, name: str) -> list[list]:
         text = text if text is not None else raw.decode("utf-8", "replace")
         if "<table" in text.lower():  # some devices save an HTML table with an .xls name
             return _html_table(text)
-        first = text.splitlines()[0] if text else ""
-        dialect = "excel-tab" if "\t" in first else "excel"
-        return [row for row in csv.reader(io.StringIO(text), dialect=dialect)]
+        first = next((ln for ln in text.splitlines() if ln.strip()), "")
+        sep = max("\t;,", key=first.count)  # Excel writes ";" where the comma is the decimal mark
+        return list(csv.reader(io.StringIO(text), delimiter=sep if first.count(sep) else ","))
     raise ServiceError("unsupported_file", "Use an Excel (.xlsx, .xls) or .csv file", {"name": name})
 
 
@@ -198,15 +200,19 @@ def _html_table(text: str) -> list[list]:
 @rpc("employees.importPreview", perm=("hr", "write"))
 def import_preview(ctx: Ctx, path: str | None = None, data: str | None = None, name: str = "") -> dict:
     from datetime import date, datetime
+    from .fingerprint import _date
     from .records import clean
     table = [r for r in _read_table(path, data, name) if any(c not in (None, "") for c in r)]
     if not table:
         raise ServiceError("empty_file", "The file is empty")
-    hmap = _header_map(table[0])
+    # a title row may sit above the headings
+    head = next((i for i, r in enumerate(table[:10]) if "full_name" in _header_map(r).values()), 0)
+    hmap = _header_map(table[head])
     if "full_name" not in hmap.values():
-        raise ServiceError("no_name_column", "No full-name column found", {"headers": [str(h) for h in table[0]]})
+        raise ServiceError("no_name_column", "No full-name column found", {"headers": [str(h) for h in table[head]]})
     rows, ok = [], 0
-    for n, r in enumerate(table[1:], start=2):
+    seen: set = set()
+    for n, r in enumerate(table[head + 1:], start=head + 2):
         rec: dict = {}
         for i, key in hmap.items():
             v = r[i] if i < len(r) else None
@@ -217,6 +223,9 @@ def import_preview(ctx: Ctx, path: str | None = None, data: str | None = None, n
                 v = int(v)
             if f and f.type == "select":
                 v = _option_value(f, v)
+            elif f and f.type == "date" and isinstance(v, (str, int)) and str(v).strip():
+                d = _date(v)  # 5/3/1990, 1990.3.5 and Excel's day numbers
+                v = d.isoformat() if d else v
             rec[key] = v
         rec.setdefault("degree", "bachelor")
         rec.setdefault("job_title", "—")
@@ -231,7 +240,9 @@ def import_preview(ctx: Ctx, path: str | None = None, data: str | None = None, n
             err = {"code": e.code, "field": (e.data or {}).get("field")}
         dup = ctx.db.val("SELECT id FROM employees WHERE deleted_at IS NULL AND (full_name=? OR (emp_no IS NOT NULL AND emp_no=?))",
                          (rec.get("full_name"), rec.get("emp_no")))
-        rows.append({"line": n, "record": rec, "error": err, "duplicate": bool(dup)})
+        same = {("name", rec.get("full_name")), ("no", str(rec["emp_no"])) if rec.get("emp_no") not in (None, "") else None} - {None}
+        rows.append({"line": n, "record": rec, "error": err, "duplicate": bool(dup) or bool(same & seen)})
+        seen |= same
     return {"columns": sorted(set(hmap.values()), key=[f.key for f in EMP_FIELDS].index), "rows": rows, "ok": ok, "total": len(rows)}
 
 

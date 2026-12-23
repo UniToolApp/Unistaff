@@ -6,8 +6,8 @@ the administrator reviews and edits them in Settings → Rules.
 from __future__ import annotations
 
 import copy
-from datetime import date
-
+import math
+import re
 from ..rpc.server import Ctx, ServiceError, rpc
 from .audit import audit
 
@@ -46,7 +46,6 @@ DEFAULTS: dict = {
         "sickPerYear": 30,
         "specialPerYear": 10,
         "unpaidDeducts": True,
-        "countFridays": True,
         # leave limit: days beyond it are deducted from the NEXT month's salary
         "limitEnabled": False,
         "limitPeriod": "month",       # month | year
@@ -77,7 +76,6 @@ DEFAULTS: dict = {
         "noPunchIsAbsent": True,     # a work day with no punch is an absence
     },
     "alerts": {"promotionDays": 30, "contractDays": 30, "assignmentDays": 30, "retirementDays": 180, "payrollDay": 25, "paperDays": 30},
-    "adminYear": {"startMonth": 1, "year": date.today().year},
     "org": {"name": "", "department": "", "parent": ""},
 }
 
@@ -124,6 +122,30 @@ def rules_defaults(ctx: Ctx) -> dict:
     return copy.deepcopy(DEFAULTS)
 
 
+def _check_types(base: dict, new: dict, path: str = "") -> None:
+    """Every stored value keeps the type of its default: one empty number would stop the dashboard and the payroll."""
+    for k, v in new.items():
+        if k not in base:
+            continue
+        d, where = base[k], f"{path}{k}"
+        if isinstance(d, dict):
+            ok = isinstance(v, dict)
+        elif isinstance(d, bool):
+            ok = isinstance(v, bool) or v in (0, 1)
+        elif isinstance(d, (int, float)):
+            ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+        elif isinstance(d, list):
+            ok = isinstance(v, list)
+        else:
+            ok = isinstance(v, str)
+        if ok and k in ("morningStart", "eveningStart"):
+            ok = bool(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v))
+        if not ok:
+            raise ServiceError("invalid", f"{where} is invalid", {"field": where})
+        if isinstance(d, dict):
+            _check_types(d, v, where + ".")
+
+
 @rpc("rules.save", perm=("admin", "write"))
 def rules_save(ctx: Ctx, rules: dict) -> dict:
     if not isinstance(rules, dict):
@@ -141,6 +163,7 @@ def rules_save(ctx: Ctx, rules: dict) -> dict:
                 raise ValueError
         except (TypeError, ValueError):
             raise ServiceError("invalid", "Custom rule value is invalid", {"field": f"customRules.{i}.value"}) from None
+    _check_types(DEFAULTS, {k: v for k, v in rules.items() if k != "salaryScale"})
     lv = rules.get("leave") or {}
     if "limitPeriod" in lv and lv["limitPeriod"] not in ("month", "year"):
         raise ServiceError("invalid", "Unknown period", {"field": "leave.limitPeriod"})
