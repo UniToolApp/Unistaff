@@ -22,23 +22,16 @@ def service_length(start: date | None, until: date | None = None) -> dict | None
     until = until or date.today()
     if until < start:
         return {"years": 0, "months": 0, "days": 0, "total_days": 0}
-    y = until.year - start.year
-    m = until.month - start.month
-    d = until.day - start.day
-    if d < 0:
-        m -= 1
-        prev = add_months(until.replace(day=1), -1)
-        import calendar
-        d += calendar.monthrange(prev.year, prev.month)[1]
-    if m < 0:
-        y -= 1
-        m += 12
-    return {"years": y, "months": m, "days": d, "total_days": (until - start).days}
+    whole = (until.year - start.year) * 12 + until.month - start.month
+    if add_months(start, whole) > until:
+        whole -= 1
+    return {"years": whole // 12, "months": whole % 12, "days": (until - add_months(start, whole)).days, "total_days": (until - start).days}
 
 
 def _thanks_months(ctx: Ctx, emp_id: int, since: date | None, per: int) -> int:
     rows = ctx.db.q("SELECT kind, date, seniority_months FROM recognition WHERE employee_id=? AND deleted_at IS NULL "
                     "AND kind IN ('thanks','appreciation','praise') AND date>=?", (emp_id, (since or date(1900, 1, 1)).isoformat()))
+    # an empty value (or the form's 0) means the general rule
     return sum(int(r["seniority_months"] or per) for r in rows)
 
 

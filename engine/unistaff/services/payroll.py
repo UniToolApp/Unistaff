@@ -13,6 +13,7 @@ from datetime import date
 from ..db import now
 from ..rpc.server import Ctx, ServiceError, rpc
 from .audit import audit
+from .hooks import PAYROLL_NOTE
 from .records import MONTH_RE, parse_date
 from .rules import get_rules, rule_on
 
@@ -174,20 +175,23 @@ def compute_employee(ctx: Ctx, emp: dict, month: str, rules: dict | None = None,
                     detail.append({"type": "deduction", "code": "hourly_leave", "amount": a, "count": u["hourlyCharged"],
                                    "days": u["hourlyDays"], "month": lm})
                     deductions += a
-            for adv in ctx.db.q("SELECT * FROM advances WHERE employee_id=? AND deleted_at IS NULL AND COALESCE(start_month,'')<=?",
+            for adv in ctx.db.q("SELECT * FROM advances WHERE employee_id=? AND deleted_at IS NULL AND COALESCE(start_month,'')<=? ORDER BY id",
                                 (emp["id"], month)):
                 st = advance_state(ctx, adv, month)
-                if st["left"] > 0.001:
-                    a = round(min(st["due"], st["left"]), 2)
+                # never take more than the salary still holds: what is recorded as repaid must really be withheld,
+                # and the rest stays overdue for the next month
+                a = round(min(st["due"], st["left"], max(0.0, gross - deductions)), 2)
+                if a > 0.001:
                     row = {"type": "deduction", "code": "advance", "amount": a, "advance_id": adv["id"], "remaining": round(st["left"] - a, 2)}
                     if st["arrears"]:
                         row["arrears"] = st["arrears"]
                     detail.append(row)
                     deductions += a
-                if st["fine"]:
-                    detail.append({"type": "deduction", "code": "advance_fine", "amount": st["fine"], "advance_id": adv["id"],
+                fine = min(st["fine"], max(0.0, gross - deductions))
+                if fine > 0.001:
+                    detail.append({"type": "deduction", "code": "advance_fine", "amount": fine, "advance_id": adv["id"],
                                    "arrears": st["arrears"]})
-                    deductions += st["fine"]
+                    deductions += fine
         deductions = min(deductions, gross)
         lines.append({"employee_id": emp["id"], "shift": shift, "nominal": nominal, "allowances": allowances, "rewards": rewards,
                       "gross": gross, "deductions": deductions, "net": round(gross - deductions, 2), "detail": detail})
@@ -207,8 +211,11 @@ def advance_state(ctx: Ctx, adv: dict, month: str) -> dict:
     """
     paid_before = float(ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
                                    "AND COALESCE(month, substr(date,1,7))<?", (adv["id"], month)) or 0)
+    # everything repaid except this month's own payroll installment (so an approved month still computes the same)
     paid_other = float(ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
-                                  "AND COALESCE(month,'')<>?", (adv["id"], month)) or 0)
+                                  "AND NOT (COALESCE(month,'')=? AND COALESCE(notes,'')=?)", (adv["id"], month, PAYROLL_NOTE)) or 0)
+    by_hand = float(ctx.db.val("SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE advance_id=? AND deleted_at IS NULL "
+                               "AND COALESCE(month, substr(date,1,7))=? AND COALESCE(notes,'')<>?", (adv["id"], month, PAYROLL_NOTE)) or 0)
     amount, inst = float(adv["amount"]), float(adv["installment"] or adv["amount"])
     start = adv.get("start_month") or (adv.get("date") or month)[:7]
     elapsed = max(0, _months_between(start, month))
@@ -219,7 +226,8 @@ def advance_state(ctx: Ctx, adv: dict, month: str) -> dict:
     if arrears > 0.001 and left > 0.001 and (adv.get("fine_type") or "none") != "none":
         v = float(adv.get("fine_value") or 0)
         fine = round(v if adv["fine_type"] == "fixed" else arrears * v / 100)
-    return {"left": left, "due": inst + arrears, "arrears": arrears, "fine": fine, "expected": expected, "paid": paid_before}
+    # what was already paid by hand this month is not taken again from the salary
+    return {"left": left, "due": max(0.0, inst + arrears - by_hand), "arrears": arrears, "fine": fine, "expected": expected, "paid": paid_before}
 
 
 def _run(ctx: Ctx, month: str) -> dict | None:
@@ -250,6 +258,25 @@ def preview(ctx: Ctx, employee_id: int, month: str, patch: dict | None = None, i
     return compute_employee(ctx, emp, month, None, its)
 
 
+def _on_payroll(ctx: Ctx, month: str) -> list[dict]:
+    """Active employees who had started work by the end of the month."""
+    return ctx.db.q("SELECT * FROM employees WHERE deleted_at IS NULL AND status='active' "
+                    "AND COALESCE(NULLIF(start_date,''), NULLIF(hire_date,''), '')<=? ORDER BY full_name", (_month_bounds(month)[1].isoformat(),))
+
+
+def _changed(ctx: Ctx, run: dict) -> int:
+    """How many employees of a draft would get a different salary if it were calculated now."""
+    rules = get_rules(ctx)
+    was: dict[int, dict] = {}
+    for ln in ctx.db.q("SELECT employee_id, shift, gross, net, detail FROM payroll_lines WHERE run_id=?", (run["id"],)):
+        was.setdefault(ln["employee_id"], {})[ln["shift"]] = (ln["gross"], ln["net"], ln["detail"])
+    now_: dict[int, dict] = {}
+    for e in _on_payroll(ctx, run["month"]):
+        now_[e["id"]] = {ln["shift"]: (ln["gross"], ln["net"], json.dumps(ln["detail"], ensure_ascii=False))
+                         for ln in compute_employee(ctx, e, run["month"], rules)}
+    return sum(1 for i in was.keys() | now_.keys() if was.get(i) != now_.get(i))
+
+
 @rpc("payroll.generate", perm=("finance", "write"))
 def generate(ctx: Ctx, month: str) -> dict:
     _month_bounds(month)
@@ -257,7 +284,7 @@ def generate(ctx: Ctx, month: str) -> dict:
     if run and run["status"] == "approved":
         raise ServiceError("approved", "This month is approved; reopen it first")
     rules = get_rules(ctx)
-    emps = ctx.db.q("SELECT * FROM employees WHERE deleted_at IS NULL AND status='active' ORDER BY full_name")
+    emps = _on_payroll(ctx, month)
     with ctx.db.tx():
         if run:
             ctx.db.ex("DELETE FROM payroll_lines WHERE run_id=?", (run["id"],))
@@ -289,11 +316,13 @@ def get(ctx: Ctx, month: str, shift: str = "", q: str = "") -> dict:
         where.append("(e.full_name LIKE ? OR e.emp_no LIKE ?)")
         args += [f"%{q}%", f"%{q}%"]
     lines = ctx.db.q("SELECT l.*, e.full_name employee_name, e.emp_no employee_no, e.degree, e.grade, e.stage, e.department "
-                     f"FROM payroll_lines l JOIN employees e ON e.id=l.employee_id WHERE {' AND '.join(where)} "
+                     f"FROM payroll_lines l LEFT JOIN employees e ON e.id=l.employee_id WHERE {' AND '.join(where)} "
                      "ORDER BY e.full_name, l.shift DESC", args)
     for ln in lines:
         ln["detail"] = json.loads(ln["detail"] or "[]")
-    return {"month": month, "run": run, "lines": lines, "totals": _totals(ctx, run["id"])}
+        ln["employee_name"] = ln["employee_name"] or f"#{ln['employee_id']}"  # purged since
+    return {"month": month, "run": run, "lines": lines, "totals": _totals(ctx, run["id"]),
+            "changed": _changed(ctx, run) if run["status"] == "draft" else 0}
 
 
 @rpc("payroll.months", perm=("finance", "read"), unlocked=True)
@@ -311,13 +340,16 @@ def approve(ctx: Ctx, month: str) -> dict:
         raise ServiceError("not_found", "Generate the payroll first")
     if run["status"] == "approved":
         return get(ctx, month)
+    n = _changed(ctx, run)
+    if n:
+        raise ServiceError("payroll_changed", "Data changed after this payroll was prepared; recalculate it first", {"n": n})
     with ctx.db.tx():
         for ln in ctx.db.q("SELECT * FROM payroll_lines WHERE run_id=?", (run["id"],)):
             for d in json.loads(ln["detail"] or "[]"):
                 if d.get("code") == "advance":
                     ctx.db.ex("INSERT INTO advance_payments(advance_id,employee_id,amount,date,month,notes,created_at,updated_at,created_by) "
                               "VALUES(?,?,?,?,?,?,?,?,?)",
-                              (d["advance_id"], ln["employee_id"], d["amount"], date.today().isoformat(), month, "payroll", now(), now(),
+                              (d["advance_id"], ln["employee_id"], d["amount"], date.today().isoformat(), month, PAYROLL_NOTE, now(), now(),
                                ctx.username))
         ctx.db.ex("UPDATE payroll_runs SET status='approved', approved_at=?, approved_by=? WHERE id=?", (now(), ctx.username, run["id"]))
         audit(ctx, "approve", "payroll", run["id"], month)
@@ -330,7 +362,7 @@ def reopen(ctx: Ctx, month: str) -> dict:
     if not run:
         raise ServiceError("not_found", "No payroll for this month")
     with ctx.db.tx():
-        ctx.db.ex("DELETE FROM advance_payments WHERE month=? AND notes='payroll'", (month,))
+        ctx.db.ex("DELETE FROM advance_payments WHERE month=? AND notes=?", (month, PAYROLL_NOTE))
         ctx.db.ex("UPDATE payroll_runs SET status='draft', approved_at=NULL, approved_by=NULL WHERE id=?", (run["id"],))
         audit(ctx, "reopen", "payroll", run["id"], month)
     return get(ctx, month)

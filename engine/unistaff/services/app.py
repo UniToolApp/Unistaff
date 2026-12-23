@@ -24,6 +24,10 @@ def _soon(days: int) -> tuple[str, str]:
     return t.isoformat(), (t + timedelta(days=days)).isoformat()
 
 
+# leave requests waiting for a decision (not those of employees in the bin)
+PENDING = "l.deleted_at IS NULL AND e.deleted_at IS NULL AND l.status='pending'"
+
+
 @rpc("app.dashboard", unlocked=True)
 def dashboard(ctx: Ctx) -> dict:
     db = ctx.db
@@ -54,11 +58,11 @@ def dashboard(ctx: Ctx) -> dict:
         out["incompleteCount"] = db.val("SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL AND status='incomplete'")
         a, b = _soon(int(al["assignmentDays"]))
         out["endingAssignments"] = db.q("SELECT a.id, a.role, a.unit_name, a.end_date, a.employee_id, e.full_name employee_name FROM assignments a "
-                                        "JOIN employees e ON e.id=a.employee_id WHERE a.deleted_at IS NULL AND a.end_date BETWEEN ? AND ? "
+                                        "JOIN employees e ON e.id=a.employee_id WHERE a.deleted_at IS NULL AND e.deleted_at IS NULL AND a.end_date BETWEEN ? AND ? "
                                         "ORDER BY a.end_date", (a, b))
         out["pendingLeaves"] = db.q("SELECT l.id, l.leave_type, l.start_date, l.end_date, l.days, l.employee_id, e.full_name employee_name "
-                                    "FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE l.deleted_at IS NULL AND l.status='pending' "
-                                    "ORDER BY l.start_date LIMIT 10")
+                                    f"FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE {PENDING} ORDER BY l.start_date LIMIT 10")
+        out["pendingLeavesCount"] = db.val(f"SELECT COUNT(*) FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE {PENDING}")
         a, b = _soon(int(al["contractDays"]))
         out["endingContracts"] = db.q("SELECT id employee_id, full_name employee_name, contract_end end_date, employment_type FROM employees "
                                       "WHERE deleted_at IS NULL AND status='active' AND contract_end IS NOT NULL AND contract_end<=? "
@@ -66,6 +70,7 @@ def dashboard(ctx: Ctx) -> dict:
         out["overdueTasks"] = db.q("SELECT t.id, t.title, t.due_date, t.priority, t.employee_id, e.full_name employee_name FROM tasks t "
                                    "LEFT JOIN employees e ON e.id=t.employee_id WHERE t.deleted_at IS NULL AND t.status IN ('open','in_progress') "
                                    "AND t.due_date<? ORDER BY t.due_date LIMIT 10", (today,))
+        out["overdueTasksCount"] = db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress') AND due_date<?", (today,))
         upcoming, retiring = [], []
         lim = date.today() + timedelta(days=int(al["promotionDays"]))
         rlim = date.today() + timedelta(days=int(al["retirementDays"]))
@@ -80,10 +85,13 @@ def dashboard(ctx: Ctx) -> dict:
         out["upcoming"] = sorted(upcoming, key=lambda r: r["date"])[:12]
         out["upcomingCount"] = len(upcoming)
         out["retiring"] = sorted(retiring, key=lambda r: r["date"])[:8]
-        out["onLeaveToday"] = db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='approved' AND start_date<=? "
-                                     "AND end_date>=?", (today, today))
-        out["activeAssignments"] = db.val("SELECT COUNT(*) FROM assignments WHERE deleted_at IS NULL AND (end_date IS NULL OR end_date>=?)",
-                                          (today,))
+        out["retiringCount"] = len(retiring)
+        # people away for the day: an hourly leave is only part of it, and one person counts once
+        out["onLeaveToday"] = db.val("SELECT COUNT(DISTINCT l.employee_id) FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE l.deleted_at IS NULL "
+                                     "AND e.deleted_at IS NULL AND l.status='approved' AND l.leave_type<>'hourly' AND l.start_date<=? AND l.end_date>=?",
+                                     (today, today))
+        out["activeAssignments"] = db.val("SELECT COUNT(*) FROM assignments a JOIN employees e ON e.id=a.employee_id WHERE a.deleted_at IS NULL "
+                                          "AND e.deleted_at IS NULL AND (a.end_date IS NULL OR a.end_date>=?)", (today,))
     if fin:
         last = db.one("SELECT month, status, totals FROM payroll_runs ORDER BY month DESC LIMIT 1")
         if last:
@@ -110,7 +118,7 @@ def notifications(ctx: Ctx) -> list[dict]:
     if ctx.can("hr"):
         a, b = _soon(int(al["assignmentDays"]))
         for r in db.q("SELECT a.id, a.role, a.end_date, e.full_name FROM assignments a JOIN employees e ON e.id=a.employee_id "
-                      "WHERE a.deleted_at IS NULL AND a.end_date BETWEEN ? AND ?", (a, b)):
+                      "WHERE a.deleted_at IS NULL AND e.deleted_at IS NULL AND a.end_date BETWEEN ? AND ?", (a, b)):
             add(f"asg:{r['id']}:{r['end_date']}", "assignmentEnding", "assignments", r["id"], name=r["full_name"], role=r["role"], date=r["end_date"])
         a, b = _soon(int(al["contractDays"]))
         for r in db.q("SELECT id, full_name, contract_end FROM employees WHERE deleted_at IS NULL AND status='active' AND contract_end BETWEEN ? AND ?",
@@ -118,7 +126,7 @@ def notifications(ctx: Ctx) -> list[dict]:
             add(f"con:{r['id']}:{r['contract_end']}", "contractEnding", "employees", r["id"], name=r["full_name"], date=r["contract_end"])
         a, b = _soon(int(al.get("paperDays") or 30))
         for r in db.q("SELECT p.id, p.paper_type, p.expiry_date, p.employee_id, e.full_name FROM personal_docs p JOIN employees e ON e.id=p.employee_id "
-                      "WHERE p.deleted_at IS NULL AND p.expiry_date BETWEEN ? AND ?", (a, b)):
+                      "WHERE p.deleted_at IS NULL AND e.deleted_at IS NULL AND e.status='active' AND p.expiry_date BETWEEN ? AND ?", (a, b)):
             add(f"pap:{r['id']}:{r['expiry_date']}", "paperExpiring", "employees", r["employee_id"], name=r["full_name"], paper=r["paper_type"],
                 date=r["expiry_date"])
         lim = t + timedelta(days=int(al["promotionDays"]))
@@ -130,10 +138,10 @@ def notifications(ctx: Ctx) -> list[dict]:
                     add(f"car:{e['id']}:{kind}:{d}", "bonusDue" if kind == "bonus" else "promotionDue", "career", None, name=e["full_name"], date=d)
         for r in db.q("SELECT id, title, due_date FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress') AND due_date<=?", (today,)):
             add(f"tsk:{r['id']}:{r['due_date']}", "taskDue", "tasks", r["id"], title=r["title"], date=r["due_date"])
-        n = db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='pending'")
+        n = db.val(f"SELECT COUNT(*) FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE {PENDING}")
         if n:
             add(f"lv:{today}", "leavesPending", "leaves", None, n=n)
-    if ctx.can("finance"):
+    if ctx.can("finance") and db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active'"):
         run = db.one("SELECT status FROM payroll_runs WHERE month=?", (month,))
         if t.day >= int(al.get("payrollDay") or 25) and (not run or run["status"] != "approved"):
             add(f"pay:{month}:{run['status'] if run else 'none'}", "payrollDue" if not run else "payrollDraft", "payroll", None, month=month)
@@ -153,11 +161,14 @@ def nav_badges(ctx: Ctx) -> dict:
     if ctx.can("hr"):
         today = date.today().isoformat()
         out["documents"] = db.val("SELECT COUNT(*) FROM documents WHERE deleted_at IS NULL AND status='incomplete'")
-        out["leaves"] = db.val("SELECT COUNT(*) FROM leaves WHERE deleted_at IS NULL AND status='pending'")
+        out["leaves"] = db.val(f"SELECT COUNT(*) FROM leaves l JOIN employees e ON e.id=l.employee_id WHERE {PENDING}")
         out["tasks"] = db.val("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status IN ('open','in_progress') AND due_date<?", (today,))
     if ctx.can("finance"):
-        m = date.today().strftime("%Y-%m")
-        out["payroll"] = 0 if db.val("SELECT 1 FROM payroll_runs WHERE month=? AND status='approved'", (m,)) else 0
+        # from the reminder day on, until this month's payroll is approved
+        t = date.today()
+        due = t.day >= int(get_rules(ctx)["alerts"].get("payrollDay") or 25) and db.val("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND status='active'")
+        if due and not db.val("SELECT 1 FROM payroll_runs WHERE month=? AND status='approved'", (t.strftime("%Y-%m"),)):
+            out["payroll"] = 1
     return {k: v for k, v in out.items() if v}
 
 

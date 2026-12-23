@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 
 /** Animated line illustration: a folder with documents. */
@@ -44,30 +46,31 @@ export function Tabs<T extends string>({ value, onChange, tabs, className }: { v
     return () => clearTimeout(tm);
   }, [value, tabs.length]);
   return (
-    <div ref={ref} role="tablist" className={cn("relative mb-5 flex gap-1 border-b border-border", className)}>
+    <div ref={ref} role="tablist" className={cn("relative mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]", className)}>
       {tabs.map((t) => (
-        <button key={t.value} role="tab" aria-selected={t.value === value} onClick={() => onChange(t.value)}
-          className={cn("u-press inline-flex items-center gap-2 px-3 pb-2.5 pt-1 text-[13.5px] [&_svg]:size-4",
+        <button key={t.value} type="button" role="tab" aria-selected={t.value === value} onClick={() => onChange(t.value)}
+          className={cn("u-press inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3 pb-2.5 pt-1 text-[13.5px] [&_svg]:size-4",
             t.value === value ? "font-semibold text-fg" : "text-muted hover:text-fg")}>
           {t.icon}{t.label}
           {t.count !== undefined && t.count > 0 && <span className="rounded-full bg-surface-2 px-1.5 text-[11px] tabular text-muted">{t.count}</span>}
         </button>
       ))}
-      {line && <span className="absolute -bottom-px h-[2px] rounded-full bg-accent"
+      {line && <span className="absolute bottom-0 h-[2px] rounded-full bg-accent"
         style={{ left: line.x, width: line.w, transition: first.current ? "none" : "left 300ms var(--ease-out), width 300ms var(--ease-out)" }} />}
     </div>
   );
 }
 
 export function SelectionBar({ count, children, onClear, label }: { count: number; children: ReactNode; onClear: () => void; label: string }) {
+  const { t } = useI18n();
   if (!count) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[800] flex justify-center">
+    <div className="pointer-events-none fixed inset-x-0 z-[800] flex justify-center" style={{ bottom: "calc(var(--dock-h) + 24px)" }}>
     <div className="u-rise pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 shadow-2xl">
       <span className="rounded-md bg-accent-soft px-2 py-1 text-[12.5px] font-semibold tabular text-accent-strong">{label}</span>
       <div className="mx-1 h-6 w-px bg-border" />
       {children}
-      <button className="u-press ms-1 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-surface-2 hover:text-fg" onClick={onClear}>✕</button>
+      <button type="button" aria-label={t("a.deselect")} title={t("a.deselect")} className="u-press ms-1 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg [&_svg]:size-4" onClick={onClear}><X /></button>
     </div>
     </div>
   );
@@ -75,10 +78,11 @@ export function SelectionBar({ count, children, onClear, label }: { count: numbe
 
 /** Big success overlay: drawn check, ring burst and key numbers. */
 export function Celebrate({ open, title, items, onClose }: { open: boolean; title: ReactNode; items?: { label: ReactNode; value: ReactNode }[]; onClose: () => void }) {
+  const { t } = useI18n();
   if (!open) return null;
   return (
     <div className="u-backdrop fixed inset-0 z-[9600] grid place-items-center bg-black/40 backdrop-blur-[2px]" onClick={onClose}>
-      <div className="u-dialog flex w-[min(92vw,420px)] flex-col items-center rounded-xl border border-border bg-surface px-8 py-8 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="u-dialog flex w-[min(calc(92*var(--vw)),420px)] flex-col items-center rounded-xl border border-border bg-surface px-8 py-8 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="relative mb-4 grid size-20 place-items-center">
           <span className="u-burst absolute inset-0 rounded-full border-4 border-accent" />
           <span className="grid size-20 place-items-center rounded-full bg-accent-soft text-accent">
@@ -90,13 +94,13 @@ export function Celebrate({ open, title, items, onClose }: { open: boolean; titl
           <div className="mt-5 grid w-full grid-cols-2 gap-3">
             {items.map((x, i) => (
               <div key={i} className="u-fade-up rounded-lg bg-surface-2 p-3" style={{ animationDelay: `${200 + i * 80}ms` }}>
-                <div className="tabular text-[22px] font-bold" dir="ltr"><CountUp value={x.value} /></div>
+                <div className="tabular text-[22px] font-bold"><CountUp value={x.value} /></div>
                 <div className="text-[12px] text-muted">{x.label}</div>
               </div>
             ))}
           </div>
         )}
-        <button autoFocus className="u-press mt-6 h-9 rounded-md bg-accent px-6 text-[13.5px] font-medium text-accent-fg hover:bg-accent-hover" onClick={onClose}>OK</button>
+        <button autoFocus className="u-press mt-6 h-9 rounded-md bg-accent px-6 text-[13.5px] font-medium text-accent-fg hover:bg-accent-hover" onClick={onClose}>{t("a.done")}</button>
       </div>
     </div>
   );

@@ -48,8 +48,8 @@ function Due() {
     { key: "employee_name", label: t("c.employee"), render: (r) => <EmployeeLink id={r.employee_id} name={r.employee_name} /> },
     { key: "job_title", label: "job_title" },
     { key: "kind", label: t("c.type"), render: (r) => <Badge tone={r.kind === "promotion" ? "accent" : "neutral"}>{to(r.kind)}</Badge> },
-    { key: "grade", label: "grade", render: (r) => <span className="tabular">{r.grade} / {r.stage}</span> },
-    { key: "date", label: t("c.since"), render: (r) => <span className="tabular">{fmtDate(r.date, lang)}</span> },
+    { key: "grade", label: "grade", render: (r) => <span className="tabular">{r.grade ?? "—"} / {r.stage ?? "—"}</span> },
+    { key: "date", label: t("car.due"), render: (r) => <span className="tabular">{fmtDate(r.date, lang)}</span> },
     { key: "status", label: t("c.status"), render: (r) => {
       const d = daysBetween(now, r.date);
       return <Badge tone={r.status === "due" ? "danger" : "warning"} dot>{t(`car.status.${r.status}` as Key)}{d > 0 ? ` · ${t("car.within", { n: d })}` : ""}</Badge>;
@@ -58,7 +58,6 @@ function Due() {
   ];
   cols[1].label = tf("job_title");
   cols[3].label = `${tf("grade")} / ${tf("stage")}`;
-  cols[4].label = t("car.due");
   const dueN = rows.filter((r) => r.status === "due").length;
   return (
     <>

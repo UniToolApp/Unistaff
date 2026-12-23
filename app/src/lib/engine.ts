@@ -35,7 +35,7 @@ export async function call<T = any>(method: string, params: Record<string, unkno
     if (err.code === "auth_required" || err.code === "locked") authListeners.forEach((l) => l());
     throw new EngineError(err.code, err.message, err.data);
   }
-  return (reply?.result ?? reply) as T;
+  return (reply && typeof reply === "object" && "result" in reply ? reply.result : reply) as T;
 }
 
 export interface Job { id: string; kind: string; total: number; done: number; status: "running" | "done" | "error" | "cancelled";

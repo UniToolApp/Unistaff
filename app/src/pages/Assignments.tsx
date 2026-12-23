@@ -13,9 +13,8 @@ export default function Assignments({ route }: { route: string[] }) {
     <>
       <PageHeader title={t("asg.title")} subtitle={t("asg.sub")}
         actions={<Segmented value={state} onChange={setState} options={[{ value: "all", label: t("c.all") }, { value: "active", label: t("asg.active") }, { value: "ended", label: t("asg.ended") }]} />} />
-      <KindView kind="assignments" openId={idFrom(route)} dateRange reloadKey={state}
-        extraCols={[{ key: "state", label: t("c.status"), sortable: false, render: (r: any) => <Badge tone={toneOf(r.state)} dot>{to(r.state)}</Badge> }]}
-        rowClass={(r) => (state !== "all" && r.state !== state ? "hidden" : undefined)} />
+      <KindView kind="assignments" openId={idFrom(route)} dateRange state={state === "all" ? "" : state}
+        extraCols={[{ key: "state", label: t("c.status"), sortable: false, render: (r: any) => <Badge tone={toneOf(r.state)} dot>{to(r.state)}</Badge> }]} />
     </>
   );
 }

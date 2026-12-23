@@ -2,18 +2,21 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../../lib/i18n";
-import { cn } from "../../lib/utils";
+import { cn, uiZoom } from "../../lib/utils";
 
 export interface Opt { value: string; label: string; hint?: string; sub?: string; group?: string }
 
-/** Fixed-position popover anchored to an element; closes on outside click, Esc, resize and outside scroll. */
+/** Fixed-position popover anchored to an element; follows it while the page scrolls, and closes on outside click, Esc,
+ *  resize, or when the element scrolls out of sight. */
 export function usePopover(anchor: RefObject<HTMLElement | null>, open: boolean, onClose: () => void, minWidth = 0) {
   const pop = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
+  const replace = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     if (!open || !anchor.current) { setPos(null); return; }
     const place = () => {
-      const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+      if (!anchor.current) return;
+      const zoom = uiZoom();
       const r = anchor.current!.getBoundingClientRect();
       const H = window.innerHeight / zoom, W = window.innerWidth / zoom;
       const width = Math.max(r.width / zoom, minWidth);
@@ -33,9 +36,13 @@ export function usePopover(anchor: RefObject<HTMLElement | null>, open: boolean,
       }
       setPos({ left, top, width, up });
     };
+    replace.current = place;
     place();
     const raf = requestAnimationFrame(place);
-    return () => cancelAnimationFrame(raf);
+    // results that arrive later change the height: stay attached to the field
+    const ro = new ResizeObserver(place);
+    if (pop.current) ro.observe(pop.current);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [open, anchor, minWidth]);
   useEffect(() => {
     if (!open) return;
@@ -43,7 +50,13 @@ export function usePopover(anchor: RefObject<HTMLElement | null>, open: boolean,
       if (pop.current?.contains(e.target as Node) || anchor.current?.contains(e.target as Node)) return;
       onClose();
     };
-    const scroll = (e: Event) => { if (!pop.current?.contains(e.target as Node)) onClose(); };
+    const scroll = (e: Event) => {
+      const a = anchor.current, box = e.target as Node;
+      if (!a || !box.contains(a)) return; // another area scrolled (or the list itself)
+      const r = a.getBoundingClientRect();
+      const view = box instanceof Element ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      if (r.bottom < view.top || r.top > view.bottom) onClose(); else replace.current();
+    };
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("resize", onClose);
     window.addEventListener("scroll", scroll, true);
@@ -56,9 +69,9 @@ export function Popover({ anchor, open, onClose, children, minWidth, className }
   const { pop, pos } = usePopover(anchor, open, onClose, minWidth);
   if (!open) return null;
   return createPortal(
-    <div ref={pop} className={cn("u-menu fixed z-[9400] overflow-hidden rounded-lg border border-border bg-surface shadow-2xl", className)}
+    <div ref={pop} className={cn("u-menu u-pop-box fixed z-[9400] overflow-hidden rounded-lg border border-border bg-surface shadow-2xl", className)}
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: pos?.width, transformOrigin: pos?.up ? "bottom" : "top" }}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); anchor.current?.focus(); } }}>
       {children}
     </div>, anchor.current?.closest("dialog") ?? document.body);
 }
@@ -141,7 +154,7 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
             <input value={other} onChange={(e) => setOther(e.target.value)} type={allowOther} placeholder={t("c.other")}
               onKeyDown={(e) => { if (e.key === "Enter" && other) choose(other); }}
               className="h-8 min-w-0 flex-1 rounded-md border border-border-strong/80 bg-surface px-2 text-[13px] outline-none focus:border-accent" />
-            <button className="u-press h-8 rounded-md bg-accent-soft px-3 text-[12.5px] font-medium text-accent-strong" onClick={() => other && choose(other)}>{t("a.apply")}</button>
+            <button type="button" className="u-press h-8 rounded-md bg-accent-soft px-3 text-[12.5px] font-medium text-accent-strong" onClick={() => other && choose(other)}>{t("a.apply")}</button>
           </div>
         )}
       </Popover>

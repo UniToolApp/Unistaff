@@ -6,19 +6,20 @@ import { useSession } from "../../lib/session";
 import { cn, fmtNum, thisMonth } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Field, Segmented, Switch } from "../ui/controls";
-import { Dialog } from "../ui/dialog";
+import { Dialog, useConfirm } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { SkeletonRows } from "../ui/misc";
 import { Select } from "../ui/select";
 import { useToast } from "../ui/toast";
 
-type Item = { id?: number; key: string; item_type: string; name: string; amount: number | null; percent: number | null; recurring: boolean; month?: string | null; shift: string };
+type Item = { id?: number; key: string; item_type: string; name: string; amount: number | null; percent: number | null; recurring: boolean; month?: string | null; shift: string; doc_id?: number | null; notes?: string | null };
 const EMP_KEYS = ["nominal_salary", "evening_salary", "grade", "stage", "shift", "marital_status", "children_count"] as const;
 
 /** Edit one employee's salary, allowances and deductions in place, with a live preview of the month's net. */
 export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved }: { employeeId: number | null; month?: string; onClose: () => void; onSaved: () => void }) {
   const { t, tf, to } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const { can } = useSession();
   const [emp, setEmp] = useState<any>(null);
   const [rules, setRules] = useState<any>(null);
@@ -32,7 +33,7 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
     if (!employeeId) return;
     setEmp(null); setItems([]); setRemoved([]); setPreview(null);
     void Promise.all([api.get("employees", employeeId), api.list("payroll_items", { employee_id: employeeId, limit: 200 }), call("rules.get")]).then(([e, it, r]: any[]) => {
-      const rows: Item[] = it.rows.map((x: any) => ({ id: x.id, key: String(x.id), item_type: x.item_type, name: x.name, amount: x.amount, percent: x.percent, recurring: !!x.recurring, month: x.month, shift: x.shift || "morning" }));
+      const rows: Item[] = it.rows.map((x: any) => ({ id: x.id, key: String(x.id), item_type: x.item_type, name: x.name, amount: x.amount, percent: x.percent, recurring: !!x.recurring, month: x.month, shift: x.shift || "morning", doc_id: x.doc_id, notes: x.notes }));
       orig.current = { emp: e, items: JSON.stringify(rows) };
       setEmp(e); setItems(rows); setRules(r);
     }).catch((er) => { toast.error(errorText(t, er)); onClose(); });
@@ -43,7 +44,7 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
   useEffect(() => {
     if (!employeeId || !patch || !can("finance", "read")) return;
     const h = setTimeout(() => {
-      void call<any[]>("payroll.preview", { employee_id: employeeId, month, patch, items: items.filter((i) => i.name.trim()) }).then(setPreview).catch(() => setPreview(null));
+      void call<any[]>("payroll.preview", { employee_id: employeeId, month, patch, items: items.map((i) => ({ ...i, month: i.month || month })) }).then(setPreview).catch(() => setPreview(null));
     }, 220);
     return () => clearTimeout(h);
   }, [patch, items, employeeId, month]); // eslint-disable-line
@@ -53,6 +54,8 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
   const dirty = emp && (EMP_KEYS.some((k) => (emp[k] ?? null) !== (orig.current.emp?.[k] ?? null)) || JSON.stringify(items) !== orig.current.items || removed.length > 0);
 
   const save = async () => {
+    const unnamed = items.find((i) => !i.name.trim() && (i.amount || i.percent));
+    if (unnamed) { toast.error(t("sal.needName")); return; }
     setBusy(true);
     try {
       if (EMP_KEYS.some((k) => (emp[k] ?? null) !== (orig.current.emp?.[k] ?? null))) await api.save("employees", emp, true);
@@ -61,24 +64,32 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
         if (!it.name.trim()) continue;
         const was = before.find((b) => b.id === it.id);
         if (was && JSON.stringify(was) === JSON.stringify(it)) continue;
-        await api.save("payroll_items", { id: it.id, employee_id: employeeId, item_type: it.item_type, name: it.name, amount: it.amount, percent: it.percent, recurring: it.recurring, month: it.recurring ? null : it.month || month, shift: it.shift });
+        const saved: any = await api.save("payroll_items", { id: it.id, employee_id: employeeId, item_type: it.item_type, name: it.name, amount: it.amount, percent: it.percent,
+          recurring: it.recurring, month: it.recurring ? null : it.month || month, shift: it.shift, doc_id: it.doc_id ?? null, notes: it.notes ?? null });
+        // if a later line fails, saving again must not add this one twice
+        setItems((xs) => xs.map((x) => (x.key === it.key ? { ...x, id: saved.id } : x)));
       }
-      if (removed.length) await api.del("payroll_items", removed);
+      if (removed.length) { await api.del("payroll_items", removed); setRemoved([]); }
       toast.success(t("c.saved"));
       onSaved();
     } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
   };
 
+  const close = async () => {
+    if (busy) return;
+    if (dirty && !(await confirm({ title: t("c.discardTitle"), text: t("c.discardText"), confirm: t("c.discard"), cancel: t("c.keepEditing"), danger: true }))) return;
+    onClose();
+  };
   const num = (k: string, w = "w-full") => (
     <Input type="number" min={0} dir="ltr" className={w} value={emp?.[k] ?? ""} onChange={(e) => set(k, e.target.value === "" ? null : Number(e.target.value))} />
   );
   const net = preview?.reduce((s, l) => s + Number(l.net || 0), 0) ?? null;
 
   return (
-    <Dialog open={!!employeeId} onClose={onClose} width={760} title={emp ? `${t("sal.title")} · ${emp.full_name}` : t("sal.title")}
+    <Dialog open={!!employeeId} onClose={() => void close()} width={760} title={emp ? `${t("sal.title")} · ${emp.full_name}` : t("sal.title")}
       footer={<>
         <span className="me-auto text-[12px] text-muted">{t("sal.hint")}</span>
-        <Button onClick={onClose}>{t("a.cancel")}</Button>
+        <Button onClick={() => void close()}>{t("a.cancel")}</Button>
         <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>{t("a.save")}</Button>
       </>}>
       {!emp ? <SkeletonRows rows={5} /> : (

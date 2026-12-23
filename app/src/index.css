@@ -13,14 +13,19 @@
   --bg: #eef0f3; --surface: #ffffff; --surface-2: #f4f5f7; --border: #dfe2e7; --border-strong: #c3c8d1;
   --fg: #171b22; --muted: #5d6573;
   --danger: #b42318; --danger-soft: #fdecea; --warning: #9a5b0b; --warning-soft: #fdf1df; --success: #23764b; --success-soft: #e3f3ea;
-  --sidebar: #161b24; --sidebar-2: #1f2530; --sidebar-fg: #c8ceda; --sidebar-muted: #7c8596; --sidebar-strong: #ffffff; --sidebar-line: transparent;
+  --sidebar: #161b24; --sidebar-2: #1f2530; --sidebar-fg: #c8ceda; --sidebar-muted: #8e97a8; --sidebar-strong: #ffffff; --sidebar-line: transparent;
   --canvas: #dde1e7;
+  --bar-rule: color-mix(in srgb, var(--sidebar-fg) 18%, transparent); --bar-tile: color-mix(in srgb, var(--sidebar-fg) 11%, var(--sidebar));
+  --bar-tile-hover: color-mix(in srgb, var(--sidebar-fg) 20%, var(--sidebar)); --bar-pin: #f1cf7b;
   --series-1: #257de0; --series-2: #f47230;
   --primary: var(--accent); --primary-hover: var(--accent-hover); --primary-fg: var(--accent-fg);
   --accent: #2e7d57; --accent-hover: #276b4a; --accent-strong: #1f5a3d; --accent-soft: #e3f1e9; --accent-on-dark: #7fd0a4; --accent-fg: #ffffff;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --row-h: 40px; --pad: 1.25rem;
+  /* 1% of the window in interface pixels: vh and vw ignore the text size (zoom), so a tall dialog would leave the screen */
+  --zoom: 1; --vh: calc(1vh / var(--zoom)); --vw: calc(1vw / var(--zoom));
+  --dock-h: 0px; /* room taken by the bottom dock (set by the dock) */
   --scroll-thumb: #c3c8d1; --scroll-thumb-hover: #9aa1ad;
   color-scheme: light;
 }
@@ -46,9 +51,9 @@
 
 /* navigation tone */
 :root[data-navtone="light"] { --sidebar: #f3f4f6; --sidebar-2: #e3e6eb; --sidebar-fg: #374151; --sidebar-muted: #6b7280; --sidebar-strong: #111827;
-  --accent-on-dark: var(--accent); --sidebar-line: #dfe2e7; }
+  --accent-on-dark: var(--accent); --sidebar-line: #dfe2e7; --bar-pin: #a06a10; }
 :root[data-theme="dark"][data-navtone="light"] { --sidebar: #1c212a; --sidebar-2: #262c37; --sidebar-fg: #c8ceda; --sidebar-muted: #8a93a3;
-  --sidebar-strong: #ffffff; --sidebar-line: #2a303b; }
+  --sidebar-strong: #ffffff; --sidebar-line: #2a303b; --bar-pin: #f1cf7b; }
 :root[data-navtone="accent"] { --sidebar: color-mix(in srgb, var(--accent) 78%, #000); --sidebar-2: color-mix(in srgb, var(--accent) 62%, #000);
   --sidebar-fg: #e9eef0; --sidebar-muted: color-mix(in srgb, #fff 62%, var(--accent)); --accent-on-dark: #ffffff; }
 
@@ -88,9 +93,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; border: 3px solid transparent; }
-.on-bar { scrollbar-color: rgb(255 255 255 / .14) transparent; }
-.on-bar::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .14); background-clip: content-box; }
-.on-bar::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / .26); background-clip: content-box; }
+.on-bar { scrollbar-color: var(--bar-rule) transparent; }
+.on-bar::-webkit-scrollbar-thumb { background: var(--bar-rule); background-clip: content-box; }
+.on-bar::-webkit-scrollbar-thumb:hover { background: var(--bar-tile-hover); background-clip: content-box; }
 
 /* page backgrounds */
 :root[data-backdrop="paper"] main { background-image: repeating-linear-gradient(to bottom, transparent 0 31px,
@@ -221,6 +226,10 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   opacity: 0; transform: translateY(3px); transition: opacity 140ms ease, transform 140ms var(--ease-out); white-space: pre-line; }
 #u-tip.on { opacity: 1; transform: none; }
 :root[data-theme="dark"] #u-tip { background: #e6e9ef; color: #11141a; }
+
+/* messages, progress and tips live in the top layer (popover) so an open dialog never covers them */
+@layer base { .u-layer { inset: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; } }
+#u-tip:popover-open { inset: auto; margin: 0; border: 0; overflow: visible; }
 
 /* chrome text is not selectable */
 .chrome, header, nav, aside, button, [role="menu"], [role="tab"], label { user-select: none; -webkit-user-select: none; }

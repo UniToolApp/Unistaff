@@ -268,6 +268,12 @@ export const KINDS: Record<string, Pair> = {
   "advances": ["السلف", "Advances"],
   "advance_payments": ["أقساط السلف", "Advance payments"],
   "personal_docs": ["المستمسكات الرسمية", "Official papers"],
+  "payroll": ["كشف الرواتب", "Payroll sheet"],
+  "rules": ["القواعد", "Rules"],
+  "lists": ["القوائم المحفوظة", "Saved lists"],
+  "reports": ["التقارير", "Reports"],
+  "doc_templates": ["قوالب الكتب", "Letter templates"],
+  "users": ["المستخدمون", "Users"],
 };
 
 export const EXTRA: Record<string, Pair> = {

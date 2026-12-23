@@ -62,7 +62,7 @@ def test_hourly_leave_three_make_a_day(c):
 
 
 def test_advance_over_months_with_late_fine(c):
-    e = emp(c)
+    e = emp(c, nominal_salary=900000)  # enough salary to hold two installments and the fine
     a = c("records.save", kind="advances", record={"employee_id": e["id"], "amount": 1000000, "date": "2026-09-15", "months": 4,
                                                    "start_month": "2026-09", "fine_type": "fixed", "fine_value": 15000})
     assert a["installment"] == 250000 and a["months"] == 4

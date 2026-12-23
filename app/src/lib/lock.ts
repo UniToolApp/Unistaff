@@ -9,18 +9,16 @@ export function useLock() {
 }
 
 export function useIdleLock() {
-  const { pin, refresh } = useSession();
+  const { pin, idleMinutes, refresh } = useSession();
   useEffect(() => {
-    if (!pin) return;
-    let minutes = 0;
+    if (!pin || idleMinutes <= 0) return;
     let last = Date.now();
-    void call<any>("lock.status").then((s) => { minutes = s.idleMinutes || 0; }).catch(() => undefined);
     const touch = () => { last = Date.now(); };
     const evs = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
     evs.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const id = setInterval(() => {
-      if (minutes > 0 && Date.now() - last > minutes * 60_000) void call("lock.lock").then(refresh).catch(() => undefined);
+      if (Date.now() - last > idleMinutes * 60_000) void call("lock.lock").then(refresh).catch(() => undefined);
     }, 15_000);
     return () => { evs.forEach((e) => window.removeEventListener(e, touch)); clearInterval(id); };
-  }, [pin, refresh]);
+  }, [pin, idleMinutes, refresh]);
 }

@@ -35,7 +35,7 @@ export default function Advances({ route }: { route: string[] }) {
           extraMenu={(r) => can("finance", "write") && r.remaining > 0 ? [{ label: t("adv.pay"), icon: HandCoins, run: () =>
             setPay({ advance_id: r.id, employee_id: r.employee_id, amount: Math.min(r.installment, r.remaining), date: today(), month: thisMonth() }) }] : []} />
       )}
-      {tab === "payments" && <KindView kind="advance_payments" dateRange reloadKey={key} />}
+      {tab === "payments" && <KindView kind="advance_payments" openId={idFrom(route, 2)} dateRange noCreate reloadKey={key} />}
       {tab === "assets" && <KindView kind="assets" openId={idFrom(route, 2)} dateRange />}
       {schema.advance_payments && <RecordForm kind={schema.advance_payments} open={!!pay} initial={pay} title={t("adv.pay")}
         onClose={() => setPay(null)} onSaved={() => { setPay(null); setKey((k) => k + 1); }} />}

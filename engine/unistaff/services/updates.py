@@ -20,7 +20,7 @@ from pathlib import Path
 from .. import __version__
 from ..rpc.server import Ctx, Job, ServiceError, rpc
 
-OWNER, REPO = "iraqi-man1", "unistaff"
+OWNER, REPO = "UniToolApp", "Unistaff"
 APP = "UniStaff"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}"
 WEB = f"https://github.com/{OWNER}/{REPO}"

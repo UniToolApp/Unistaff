@@ -38,6 +38,7 @@ export function applyLook(l: Look) {
   r.dataset.backdrop = l.backdrop;
   r.dataset.density = l.density;
   r.style.zoom = String(l.zoom / 100);
+  r.style.setProperty("--zoom", String(l.zoom / 100));
   if (l.motion === "reduce") r.dataset.motion = "reduce";
   else delete r.dataset.motion;
 }

@@ -60,8 +60,9 @@ def _validate_pw(pw: str) -> None:
 def status(ctx: Ctx) -> dict:
     if not ctx.user:
         local_owner(ctx)
-    from .lock import pin_enabled
+    from .lock import idle_minutes, pin_enabled
     return {"needsSetup": False, "user": _public(ctx.user) if ctx.user else None, "locked": ctx.pin_locked, "pin": pin_enabled(ctx),
+            "idleMinutes": idle_minutes(ctx),
             "permissions": {g: ROLES.get(ctx.user["role"], {}).get(g) for g in ("hr", "finance", "admin")} if ctx.user else {}}
 
 

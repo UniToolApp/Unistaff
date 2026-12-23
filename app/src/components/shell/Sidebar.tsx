@@ -8,7 +8,8 @@ import { navigate } from "../../lib/router";
 import { useSession } from "../../lib/session";
 import { useLock } from "../../lib/lock";
 import { useTheme } from "../../lib/theme";
-import { cn } from "../../lib/utils";
+import { isTauri } from "../../lib/engine";
+import { cn, reducedMotion, uiZoom } from "../../lib/utils";
 import { Kbd } from "../ui/input";
 import { WindowControls } from "./window";
 
@@ -39,8 +40,8 @@ function useGroups(badges: Record<string, number>) {
 function BadgeCount({ n, corner }: { n?: number; corner?: boolean }) {
   if (!n) return null;
   return (
-    <span key={n} className={cn("u-badge-pulse grid h-[18px] min-w-[18px] place-items-center rounded-full bg-warning px-1 text-[10.5px] font-bold tabular leading-none text-black",
-      corner && "absolute -top-1.5 -end-1.5 h-4 min-w-4 text-[9.5px]")}>{n > 99 ? "99+" : n}</span>
+    <span key={n} className={cn("u-badge-pulse grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#f0b45a] px-1 text-[10.5px] font-bold tabular leading-none text-black",
+      corner && "absolute -top-1.5 -end-2 h-4 min-w-4 text-[9.5px]")}>{n > 99 ? "99+" : n}</span>
   );
 }
 
@@ -87,12 +88,15 @@ function HideToggle({ hidden, onClick, locked }: { hidden: boolean; onClick: () 
   );
 }
 
+/** Buttons of the bar itself: visible on a dark, a light and a coloured bar. */
+const BAR_BTN = "u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-sidebar-2 hover:text-sidebar-strong [&_svg]:size-[18px]";
+
 function ThemeToggle({ className }: { className?: string }) {
   const { dark, set } = useTheme();
   const { t } = useI18n();
   return (
-    <button aria-label={t("theme.toggle")} title={t("theme.toggle")} onClick={() => set({ theme: dark ? "light" : "dark" })}
-      className={cn("u-press grid size-9 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong [&_svg]:size-[18px]", className)}>
+    <button type="button" aria-label={t("theme.toggle")} title={t("theme.toggle")} onClick={() => set({ theme: dark ? "light" : "dark" })}
+      className={cn(BAR_BTN, className)}>
       {dark ? <Sun /> : <Moon />}
     </button>
   );
@@ -105,7 +109,7 @@ function LockButton({ className }: { className?: string }) {
   if (!pin) return null;
   return (
     <button aria-label={t("lock.now")} title={`${t("lock.now")} (Ctrl+L)`} onClick={() => void lock()}
-      className={cn("u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong [&_svg]:size-[18px]", className)}>
+      className={cn(BAR_BTN, className)}>
       <Lock />
     </button>
   );
@@ -130,9 +134,10 @@ function TopItem({ item, isActive, iconOnly, i, mode }: { item: Item; isActive: 
         stacked ? cn("flex-col justify-center gap-0.5 py-1 text-[10.5px] leading-tight", mode === "stack" ? "px-1.5" : "px-1") : "gap-2 px-2.5 py-1.5 text-[12.5px]",
         isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg hover:text-sidebar-strong", it.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), it.hidden && "opacity-40")}>
       <Ring refEl={it.ring} />
-      <item.icon className={cn("size-4 shrink-0 transition-colors", item.pinned ? "text-[#f1cf7b]" : isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />
+      <span className="relative shrink-0"><item.icon className={cn("size-4 transition-colors", item.pinned ? "text-[var(--bar-pin)]" : isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />
+        {(iconOnly || stacked) && <BadgeCount n={item.badge} corner />}</span>
       {!iconOnly && <span className={cn("u-nav-label truncate", stacked ? (mode === "stack" ? "max-w-[92px]" : "max-w-[64px]") : "max-w-[160px]")}>{item.label}</span>}
-      {!iconOnly && !stacked ? <BadgeCount n={item.badge} /> : <BadgeCount n={item.badge} corner />}
+      {!iconOnly && !stacked && <BadgeCount n={item.badge} />}
       {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
     </a>
   );
@@ -206,7 +211,7 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
           )}
           {groups.map((g, gi) => (
             <div key={g.group} className="flex shrink-0 items-center gap-0.5">
-              {gi > 0 && <span className={cn("h-5 w-px bg-white/10", level >= 1 ? "mx-0.5" : "mx-1.5")} style={{ background: document.documentElement.dataset.navtone === "light" ? "var(--sidebar-line)" : undefined }} />}
+              {gi > 0 && <span className={cn("h-5 w-px bg-[var(--bar-rule)]", level >= 1 ? "mx-0.5" : "mx-1.5")} />}
               {g.items.map((it, i) => <TopItem key={it.key} item={it} i={i} isActive={activeKey(it)} iconOnly={iconsOnly(activeKey(it), g.group)} mode={mode} />)}
             </div>
           ))}
@@ -214,10 +219,10 @@ export function TopBar({ active, badges, update, onSearch, mini }: NavProps & { 
         <ArrangeDone />
         {update && (
           <button title={t("upd.icon")} aria-label={t("upd.icon")} onClick={() => navigate("updates")}
-            className="u-pop grid size-9 shrink-0 place-items-center rounded-md text-accent-on-dark hover:bg-white/10"><CircleArrowDown className="size-[18px]" /></button>
+            className={cn(BAR_BTN, "u-pop text-accent-on-dark")}><CircleArrowDown /></button>
         )}
         <button title={`${t("sc.search")} (Ctrl+K)`} aria-label={t("sc.search")} onClick={onSearch}
-          className="u-press grid size-9 shrink-0 place-items-center rounded-md text-sidebar-fg hover:bg-white/10 hover:text-sidebar-strong"><Search className="size-[18px]" /></button>
+          className={BAR_BTN}><Search /></button>
         <LockButton />
         <ThemeToggle />
       </div>
@@ -235,7 +240,7 @@ function SideItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boole
         iconOnly ? "mx-auto size-10 justify-center" : "h-9 px-3",
         isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg hover:text-sidebar-strong", it.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), it.hidden && "opacity-40")}>
       <Ring refEl={it.ring} />
-      {item.pinned ? <Pin className="size-4 shrink-0 text-[#f1cf7b]" /> : <item.icon className={cn("size-[18px] shrink-0", isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />}
+      {item.pinned ? <Pin className="size-4 shrink-0 text-[var(--bar-pin)]" /> : <item.icon className={cn("size-[18px] shrink-0", isActive ? "text-accent-on-dark" : "text-sidebar-muted")} />}
       {!iconOnly && <span className="u-nav-label min-w-0 flex-1 truncate">{item.label}</span>}
       {!iconOnly && (
         item.badge ? <BadgeCount n={item.badge} /> :
@@ -247,7 +252,7 @@ function SideItem({ item, isActive, iconOnly, i }: { item: Item; isActive: boole
   );
 }
 
-export function VerticalBar({ active, badges, version, onSearch, position }: NavProps & { position: NavPosition }) {
+export function VerticalBar({ active, badges, version, update, onSearch, position }: NavProps & { position: NavPosition }) {
   const { t } = useI18n();
   const nav = useNav();
   const groups = useGroups(badges);
@@ -276,7 +281,7 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
   }, [active, order, iconOnly, width]);
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+    const zoom = uiZoom();
     const x0 = e.clientX / zoom, w0 = width;
     const rtl = document.documentElement.dir === "rtl";
     const sign = (position === "start") !== rtl ? 1 : -1; // bar on the left grows to the right
@@ -301,15 +306,15 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
       <div className={cn("shrink-0 pb-3 pt-4", narrow ? "px-2 text-center" : "px-4")}>
         {narrow ? <div className="font-kufi text-[15px] font-bold text-sidebar-strong" dir="ltr">U</div> : (
           <div className="u-nav-label">
-            <div className="font-kufi text-[19px] font-bold leading-tight text-sidebar-strong" dir="ltr" style={{ textAlign: "start" }}>UniStaff</div>
+            <div className="font-kufi text-[19px] font-bold leading-tight text-sidebar-strong">UniStaff</div>
             <div className="mt-0.5 truncate text-[11.5px] text-sidebar-muted">{t("app.tagline")}</div>
           </div>
         )}
         <button onClick={onSearch} title={narrow ? t("sc.search") : undefined} aria-label={t("sc.search")}
-          className={cn("u-press mt-3 flex items-center gap-2 rounded-md bg-white/5 text-[12.5px] text-sidebar-muted hover:bg-white/10 hover:text-sidebar-fg",
+          className={cn("u-press mt-3 flex items-center gap-2 rounded-md bg-sidebar-2 text-[12.5px] text-sidebar-muted hover:text-sidebar-fg",
             narrow ? "mx-auto size-10 justify-center" : "h-9 w-full px-3")}>
           <Search className="size-4 shrink-0" />
-          {!narrow && <><span className="flex-1 text-start">{t("a.search")}</span><Kbd className="border-white/10 bg-white/5">Ctrl K</Kbd></>}
+          {!narrow && <><span className="flex-1 text-start">{t("a.search")}</span><Kbd className="border-[var(--bar-rule)] bg-transparent text-sidebar-muted">Ctrl K</Kbd></>}
         </button>
       </div>
       <div className="on-bar min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
@@ -323,7 +328,7 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
           {groups.map((g) => (
             <div key={g.group} className="mb-2">
               {!narrow ? <div className="u-nav-label px-3 pb-1 pt-2 text-[11px] font-semibold text-sidebar-muted">{t(`group.${g.group}` as Key)}</div>
-                : <div className="mx-3 my-2 h-px bg-white/10" />}
+                : <div className="mx-3 my-2 h-px bg-[var(--bar-rule)]" />}
               <div className="flex flex-col gap-0.5">
                 {g.items.map((it, i) => <SideItem key={it.key} item={it} i={i} isActive={!it.pinned && it.key === active} iconOnly={narrow} />)}
               </div>
@@ -331,9 +336,10 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
           ))}
         </div>
       </div>
-      <div className={cn("flex shrink-0 items-center gap-1 border-t border-white/10 py-2", narrow ? "flex-col px-1" : "px-3")}>
+      <div className={cn("flex shrink-0 items-center gap-1 border-t border-[var(--bar-rule)] py-2", narrow ? "flex-col px-1" : "px-3")}>
         <ThemeToggle />
         <LockButton />
+        {update && <button type="button" title={t("upd.icon")} aria-label={t("upd.icon")} onClick={() => navigate("updates")} className={cn(BAR_BTN, "u-pop text-accent-on-dark")}><CircleArrowDown /></button>}
         <ArrangeDone />
         {!narrow && <span className="ms-auto text-[11px] text-sidebar-muted" dir="ltr">v{version}</span>}
       </div>
@@ -344,89 +350,113 @@ export function VerticalBar({ active, badges, version, onSearch, position }: Nav
 }
 
 // ----------------------------------------------------------------------------- dock
-export function Dock({ active, badges, version }: NavProps) {
+const MAX = 0.2, RANGE = 120; // how much the tile under the pointer grows, and how far its neighbours feel it
+
+/** Bottom dock. Every tile gets an equal share of the window: names show while there is room for them, then only
+ *  icons (hover shows the name), then the tiles shrink, and at last the row scrolls. It never leaves the window. */
+export function Dock({ active, badges, update, onSearch, fixed }: NavProps & { fixed: boolean }) {
+  const { t } = useI18n();
+  const { pin } = useSession();
   const groups = useGroups(badges);
   const nav = useNav();
-  const full = nav.prefs.size === "full";
+  const outer = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(() => window.innerWidth / uiZoom());
   const tiles = useRef<HTMLElement[]>([]);
   const centers = useRef<number[]>([]);
   const scale = useRef<number[]>([]);
-  const target = useRef<number[]>([]);
   const raf = useRef(0);
   const pointer = useRef<number | null>(null);
-  const items = groups.flatMap((g) => g.items);
-  const MAX = 0.36, RANGE = 140;
-  const measure = () => {
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+  const n = groups.reduce((s, g) => s + g.items.length, 0);
+  const order = groups.map((g) => g.items.map((i) => i.key).join(",")).join("|");
+  useFlip(row, null, order);
+
+  const tools = 2 + (update ? 1 : 0) + (pin ? 1 : 0) + (nav.arranging ? 2 : 0);
+  const share = Math.floor((avail - 24 - 18 - (tools * 36 + 17) - (groups.length - 1) * 13) / Math.max(1, n));
+  const labels = nav.prefs.size === "full" && share >= 56;
+  const cell = labels ? Math.min(share, 76) : Math.max(38, Math.min(share, 54));
+  const tile = labels ? 42 : Math.min(44, Math.round(cell * 0.82));
+
+  useLayoutEffect(() => {
+    const el = outer.current, inner = box.current;
+    if (!el || !inner) return;
+    const root = document.documentElement;
+    const measure = () => {
+      setAvail(el.clientWidth);
+      // pages, messages and the selection bar keep clear of a dock that stays on screen
+      if (fixed) root.style.setProperty("--dock-h", `${inner.offsetHeight + 12}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(inner);
+    return () => { ro.disconnect(); root.style.removeProperty("--dock-h"); };
+  }, [fixed]);
+  useEffect(() => { row.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: "nearest", block: "nearest" }); }, [active, cell]);
+
+  const locate = () => {
+    const zoom = uiZoom();
     tiles.current = Array.from(row.current?.querySelectorAll<HTMLElement>("[data-tile]") ?? []);
-    centers.current = tiles.current.map((t) => { t.style.transform = ""; t.style.translate = ""; const r = t.getBoundingClientRect(); return (r.left + r.width / 2) / zoom; });
-    scale.current = tiles.current.map(() => 1);
-    target.current = tiles.current.map(() => 1);
+    centers.current = tiles.current.map((x) => { const r = x.getBoundingClientRect(); return (r.left + r.width / 2) / zoom; });
+    if (scale.current.length !== tiles.current.length) scale.current = tiles.current.map(() => 1);
   };
-  useLayoutEffect(() => { measure(); }, [items.length, full]); // eslint-disable-line
   const frame = () => {
     let moving = false;
-    const n = tiles.current.length;
-    for (let i = 0; i < n; i++) {
+    tiles.current.forEach((el, i) => {
       const d = pointer.current === null ? Infinity : Math.abs(pointer.current - centers.current[i]);
-      target.current[i] = d < RANGE ? 1 + MAX * (Math.cos((d / RANGE) * Math.PI) + 1) / 2 : 1;
-      scale.current[i] += (target.current[i] - scale.current[i]) * 0.24;
-      if (Math.abs(target.current[i] - scale.current[i]) > 0.002) moving = true;
-    }
-    // neighbours slide apart by their share of the growth × 1.3, spread around the middle
-    const grow = scale.current.map((s) => (s - 1) * 44 * 1.3);
-    const total = grow.reduce((a, b) => a + b, 0);
-    let acc = -total / 2;
-    const rtl = document.documentElement.dir === "rtl";
-    for (let i = 0; i < n; i++) {
-      const shift = acc + grow[i] / 2;
-      acc += grow[i];
-      tiles.current[i].style.transform = `scale(${scale.current[i].toFixed(3)})`;
-      tiles.current[i].style.translate = `${(rtl ? -shift : shift).toFixed(2)}px 0`;
-    }
-    if (moving) raf.current = requestAnimationFrame(frame);
-    else raf.current = 0;
+      const target = d < RANGE ? 1 + MAX * (Math.cos((d / RANGE) * Math.PI) + 1) / 2 : 1;
+      scale.current[i] += (target - scale.current[i]) * 0.24;
+      if (Math.abs(target - scale.current[i]) > 0.002) moving = true; else scale.current[i] = target;
+      el.style.transform = scale.current[i] === 1 ? "" : `scale(${scale.current[i].toFixed(3)})`;
+    });
+    raf.current = moving ? requestAnimationFrame(frame) : 0;
   };
-  const kick = () => { if (!raf.current && document.documentElement.dataset.motion !== "reduce") raf.current = requestAnimationFrame(frame); };
+  const kick = () => { if (!raf.current && !nav.arranging && !reducedMotion()) raf.current = requestAnimationFrame(frame); };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // reserve the largest growth as side padding so nothing leaves the dock
-  const pad = Math.round(44 * MAX * 1.3 * 1.6);
   return (
-    <nav style={{ viewTransitionName: "nav-bottom" }} className="chrome pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-3 rounded-[22px] border border-white/10 bg-sidebar px-3 shadow-2xl" style={{ paddingBlock: full ? 10 : 12 }}>
-        <div className="flex flex-col items-start pe-2 text-start" style={{ borderInlineEnd: "1px solid rgb(255 255 255 / .1)" }}>
-          <span className="font-kufi text-[14px] font-bold text-sidebar-strong" dir="ltr">UniStaff</span>
-          <span className="text-[10.5px] text-sidebar-muted" dir="ltr">v{version}</span>
-        </div>
-        <div ref={row} className="flex items-end gap-2" style={{ paddingInline: pad, paddingTop: full ? 14 : 16 }}
-          onPointerMove={(e) => { const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1; pointer.current = e.clientX / zoom; kick(); }}
+    <nav ref={outer} aria-label={t("nav.label")} style={{ viewTransitionName: "nav-bottom" }}
+      className={cn("chrome pointer-events-none flex justify-center px-3 pb-3", fixed ? "fixed inset-x-0 bottom-0 z-50" : "w-full")}>
+      <div ref={box} className="pointer-events-auto flex min-w-0 max-w-full items-stretch rounded-[20px] border border-[var(--bar-rule)] bg-sidebar px-2 text-sidebar-fg shadow-2xl">
+        <div ref={row} className="flex min-w-0 items-start overflow-x-auto overflow-y-hidden pb-2 pt-3 [scrollbar-width:none]"
+          onPointerEnter={locate} onScroll={locate}
+          onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += document.documentElement.dir === "rtl" ? -e.deltaY : e.deltaY; }}
+          onPointerMove={(e) => { if (e.pointerType === "touch") return; if (!tiles.current.length) locate(); pointer.current = e.clientX / uiZoom(); kick(); }}
           onPointerLeave={() => { pointer.current = null; kick(); }}>
-          {items.map((it) => {
-            const isActive = !it.pinned && it.key === active;
-            return <DockTile key={it.key} item={it} isActive={isActive} full={full} />;
-          })}
+          {groups.map((g, gi) => (
+            <div key={g.group} role="group" aria-label={t(`group.${g.group}` as Key)} className="flex shrink-0 items-start">
+              {gi > 0 && <span aria-hidden className="mx-1.5 w-px shrink-0 self-start bg-[var(--bar-rule)]" style={{ height: tile - 12, marginTop: 6 }} />}
+              {g.items.map((it) => <DockTile key={it.key} item={it} isActive={!it.pinned && it.key === active} labels={labels} cell={cell} tile={tile} />)}
+            </div>
+          ))}
         </div>
-        <ArrangeDone />
+        <div className="my-2.5 ms-2 flex shrink-0 items-center border-s border-[var(--bar-rule)] ps-2">
+          <ArrangeDone />
+          {update && <button type="button" title={t("upd.icon")} aria-label={t("upd.icon")} onClick={() => navigate("updates")} className={cn(BAR_BTN, "u-pop text-accent-on-dark")}><CircleArrowDown /></button>}
+          <button type="button" title={`${t("sc.search")} (Ctrl+K)`} aria-label={t("sc.search")} onClick={onSearch} className={BAR_BTN}><Search /></button>
+          <LockButton />
+          <ThemeToggle />
+        </div>
       </div>
     </nav>
   );
 }
 
-function DockTile({ item, isActive, full }: { item: Item; isActive: boolean; full: boolean }) {
+function DockTile({ item, isActive, labels, cell, tile }: { item: Item; isActive: boolean; labels: boolean; cell: number; tile: number }) {
   const it = useItem(item, isActive);
   return (
-    <a {...it.props} title={item.label} aria-label={item.label} className="relative flex w-11 flex-col items-center gap-1 outline-none">
-      <span data-tile className={cn("relative grid size-11 origin-bottom place-items-center rounded-2xl transition-colors duration-200 [&_svg]:size-5",
-        isActive ? "bg-accent text-accent-fg" : "text-sidebar-fg [background:color-mix(in_srgb,var(--sidebar)_86%,#fff)] hover:[background:color-mix(in_srgb,var(--sidebar)_76%,#fff)]",
-        it.arranging && "u-jiggle", it.hidden && "opacity-40")}>
+    <a {...it.props} title={labels ? undefined : item.label} aria-label={item.label} style={{ width: cell }}
+      className="group relative flex shrink-0 flex-col items-center gap-1 rounded-xl outline-none">
+      <span data-tile style={{ width: tile, height: tile, borderRadius: Math.round(tile * 0.32) }}
+        className={cn("relative grid origin-bottom place-items-center transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-accent-on-dark", tile < 40 ? "[&>svg]:size-[18px]" : "[&>svg]:size-5",
+          isActive ? "bg-accent text-accent-fg" : "bg-[var(--bar-tile)] text-sidebar-fg group-hover:bg-[var(--bar-tile-hover)] group-hover:text-sidebar-strong",
+          it.arranging && "u-jiggle", it.hidden && "opacity-40")}>
         <Ring refEl={it.ring} />
-        {item.pinned ? <Pin className="text-[#f1cf7b]" /> : <item.icon />}
+        {item.pinned ? <Pin className="text-[var(--bar-pin)]" /> : <item.icon />}
         <BadgeCount n={item.badge} corner />
         {it.arranging && <HideToggle hidden={it.hidden} onClick={it.toggleHidden} locked={it.locked || !!item.pinned} />}
       </span>
-      {full && <span className="max-w-[68px] truncate text-[10.5px] text-sidebar-fg">{item.label}</span>}
-      <span className={cn("absolute -bottom-2 size-1 rounded-full bg-accent-on-dark transition-opacity duration-300", isActive ? "opacity-100" : "opacity-0")} />
+      {labels && <span className={cn("line-clamp-2 h-[26px] w-full px-0.5 text-center text-[10.5px] leading-[13px]", isActive ? "font-semibold text-sidebar-strong" : "text-sidebar-fg")}>{item.label}</span>}
     </a>
   );
 }
@@ -440,17 +470,19 @@ export function AutoHide({ edge, enabled, children }: { edge: NavPosition; enabl
   const hide = () => { clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(false), 380); };
   const vertical = edge === "start" || edge === "end";
   const hidden = vertical ? (edge === "start" ? "u-hide-start" : "u-hide-end") : edge === "top" ? "-translate-y-[110%]" : "translate-y-[130%]";
-  const strip = { top: "inset-x-0 top-8 h-2", bottom: "inset-x-0 bottom-0 h-2", start: "inset-y-0 start-0 w-2 top-8", end: "inset-y-0 end-0 w-2 top-8" }[edge];
+  // the desktop window has its own title bar above the page; the browser has none
+  const strip = { top: isTauri ? "inset-x-0 top-8 h-2" : "inset-x-0 top-0 h-2", bottom: "inset-x-0 bottom-0 h-2", start: "inset-y-0 start-0 w-2", end: "inset-y-0 end-0 w-2" }[edge];
   const line = vertical ? "inset-y-1/3 w-[3px] " + (edge === "start" ? "start-0" : "end-0") : "inset-x-1/3 h-[3px] " + (edge === "top" ? "top-0" : "bottom-0");
-  const place = { top: "inset-x-0 top-8", bottom: "inset-x-0 bottom-0", start: "start-0 top-8 bottom-0", end: "end-0 top-8 bottom-0" }[edge];
+  const top = isTauri ? "top-8" : "top-0";
+  const place = { top: `inset-x-0 ${top}`, bottom: "inset-x-0 bottom-0", start: `start-0 ${top} bottom-0`, end: `end-0 ${top} bottom-0` }[edge];
   return (
     <>
-      <div aria-hidden onPointerEnter={show} className={cn("fixed z-[45]", strip)}>
+      <div aria-hidden onPointerEnter={show} onPointerLeave={hide} className={cn("fixed z-[45]", strip)}>
         <span className={cn("absolute rounded-full bg-accent/60 transition-opacity duration-300", open ? "opacity-0" : "opacity-100", line)} />
       </div>
-      <div onPointerEnter={show} onPointerLeave={hide}
-        className={cn("fixed z-50 transition-transform duration-[420ms] ease-[var(--ease-out)]", place, open ? "translate-x-0 translate-y-0 shadow-2xl" : hidden,
-          edge === "bottom" && "pointer-events-none [&>*]:pointer-events-auto")}>
+      <div onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}
+        className={cn("fixed z-50 transition-transform duration-[420ms] ease-[var(--ease-out)]", place, open ? "translate-x-0 translate-y-0" : hidden, open && edge !== "bottom" && "shadow-2xl",
+          edge === "bottom" && "pointer-events-none")}>
         {children}
       </div>
     </>
@@ -463,6 +495,6 @@ export function Sidebar(props: NavProps) {
   const auto = size === "auto";
   if (nav.focus) return null;
   if (position === "top") return <AutoHide edge="top" enabled={auto}><TopBar {...props} mini={size === "icons"} /></AutoHide>;
-  if (position === "bottom") return <AutoHide edge="bottom" enabled={auto}><Dock {...props} /></AutoHide>;
+  if (position === "bottom") return <AutoHide edge="bottom" enabled={auto}><Dock {...props} fixed={!auto} /></AutoHide>;
   return <AutoHide edge={position} enabled={auto}><VerticalBar {...props} position={position} /></AutoHide>;
 }

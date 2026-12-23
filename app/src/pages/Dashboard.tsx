@@ -7,7 +7,7 @@ import { Bars, Celebrate, EmptyState, Skeleton } from "../components/ui/misc";
 import { useToast } from "../components/ui/toast";
 import { useFlip, useLongPress, useSortable } from "../lib/arrange";
 import { api, call } from "../lib/engine";
-import { errorText, useI18n, type Key } from "../lib/i18n";
+import { errorText, logSummary, useI18n, type Key } from "../lib/i18n";
 import { useJob } from "../lib/job";
 import { useNav } from "../lib/navprefs";
 import { navigate } from "../lib/router";
@@ -19,12 +19,13 @@ const ORDER_KEY = "unistaff.dashOrder";
 const ALL_CARDS = ["upcoming", "pendingLeaves", "incomplete", "endingAssign", "endingContracts", "overdueTasks", "retiring", "finance", "byDegree", "byDepartment", "recent"];
 
 export default function Dashboard(_: { route: string[] }) {
-  const { t, lang, to } = useI18n();
+  const i18n = useI18n();
+  const { t, lang, to } = i18n;
   const { user, can } = useSession();
   const toast = useToast();
   const job = useJob();
   const nav = useNav();
-  const { data: d, loading, reload } = useAsync<any>(() => api.dashboard(), []);
+  const { data: d, loading, error, reload } = useAsync<any>(() => api.dashboard(), []);
   const [celebrate, setCelebrate] = useState<any>(null);
   const [order, setOrder] = useState<string[]>(() => {
     try { const s = JSON.parse(localStorage.getItem(ORDER_KEY) || "null"); if (Array.isArray(s)) return [...s.filter((x) => ALL_CARDS.includes(x)), ...ALL_CARDS.filter((x) => !s.includes(x))]; } catch { /* ignore */ }
@@ -61,7 +62,7 @@ export default function Dashboard(_: { route: string[] }) {
     return {
       upcoming: { show: !!d.upcoming?.length, el: <DashCard icon={<CalendarClock />} title={t("dash.upcoming")} count={d.upcomingCount} onMore={() => navigate("career")}>
         {list(d.upcoming, (r) => <li key={r.employee_id + r.kind} className={li}>{emp(r.employee_id, r.employee_name)}<Badge tone={r.kind === "bonus" ? "accent" : "success"}>{to(r.kind)}</Badge>{when(r.date)}</li>)}</DashCard> },
-      pendingLeaves: { show: !!d.pendingLeaves?.length, el: <DashCard icon={<CalendarDays />} title={t("dash.pendingLeaves")} count={d.pendingLeaves?.length} onMore={() => navigate("leaves")}>
+      pendingLeaves: { show: !!d.pendingLeaves?.length, el: <DashCard icon={<CalendarDays />} title={t("dash.pendingLeaves")} count={d.pendingLeavesCount} onMore={() => navigate("leaves")}>
         {list(d.pendingLeaves, (r) => <li key={r.id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="text-muted">{to(r.leave_type)} · {t("lv.days", { n: r.days })}</span>
           {can("hr", "write") && <span className="flex gap-1">
             <Button size="icon" variant="ghost" className="size-7 text-success" title={t("a.approve")} aria-label={t("a.approve")} onClick={() => void decide(r.id, "approved")}><CircleCheck /></Button>
@@ -72,23 +73,23 @@ export default function Dashboard(_: { route: string[] }) {
           <span className="text-[12px] text-muted" dir="auto">{r.doc_no}</span><span className="text-[12px] text-muted">{fmtDate(r.doc_date, lang)}</span></li>)}</DashCard> },
       endingAssign: { show: !!d.endingAssignments?.length, el: <DashCard icon={<Briefcase />} title={t("dash.endingAssign")} count={d.endingAssignments?.length} onMore={() => navigate("assignments")}>
         {list(d.endingAssignments, (r) => <li key={r.id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="truncate text-muted">{to(r.role)} · {r.unit_name}</span>{when(r.end_date)}</li>)}</DashCard> },
-      endingContracts: { show: !!d.endingContracts?.length, el: <DashCard icon={<Hourglass />} title={t("dash.endingContracts")} count={d.endingContracts?.length} onMore={() => navigate("files")}>
+      endingContracts: { show: !!d.endingContracts?.length, el: <DashCard icon={<Hourglass />} title={t("dash.endingContracts")} count={d.endingContracts?.length} onMore={() => navigate("files", "contracts")}>
         {list(d.endingContracts, (r) => <li key={r.employee_id} className={li}>{emp(r.employee_id, r.employee_name)}<span className="text-muted">{to(r.employment_type)}</span>{when(r.end_date)}</li>)}</DashCard> },
-      overdueTasks: { show: !!d.overdueTasks?.length, el: <DashCard icon={<ListTodo />} title={t("dash.overdueTasks")} count={d.overdueTasks?.length} onMore={() => navigate("tasks")}>
+      overdueTasks: { show: !!d.overdueTasks?.length, el: <DashCard icon={<ListTodo />} title={t("dash.overdueTasks")} count={d.overdueTasksCount} onMore={() => navigate("tasks")}>
         {list(d.overdueTasks, (r) => <li key={r.id} className={li}><a href={`#/tasks/${r.id}`} className="min-w-0 flex-1 truncate hover:text-accent">{r.title}</a>
           <Badge tone={toneOf(r.priority)}>{to(r.priority)}</Badge>{when(r.due_date)}</li>)}</DashCard> },
-      retiring: { show: !!d.retiring?.length, el: <DashCard icon={<GraduationCap />} title={t("dash.retiring")} count={d.retiring?.length} onMore={() => navigate("files")}>
+      retiring: { show: !!d.retiring?.length, el: <DashCard icon={<GraduationCap />} title={t("dash.retiring")} count={d.retiringCount} onMore={() => navigate("files", "retirements")}>
         {list(d.retiring, (r) => <li key={r.employee_id} className={li}>{emp(r.employee_id, r.employee_name)}{when(r.date)}</li>)}</DashCard> },
       finance: { show: d.payroll !== undefined, el: <DashCard icon={<Wallet />} title={t("dash.finance")} onMore={() => navigate("payroll")}>
         {d.payroll ? (
           <div className="space-y-3">
             <div className="flex items-baseline justify-between"><span className="text-[12.5px] text-muted">{t("dash.lastPayroll")} · {fmtMonth(d.payroll.month, lang)}</span>
               <Badge tone={d.payroll.status === "approved" ? "success" : "warning"}>{t(d.payroll.status === "approved" ? "pay.approved" : "pay.draft")}</Badge></div>
-            <div className="tabular text-[28px] font-bold" dir="ltr" style={{ textAlign: "start" }}>{fmtNum(d.payroll.totals?.net)} <span className="text-[13px] font-medium text-muted">IQD</span></div>
+            <div className="tabular text-[28px] font-bold">{fmtNum(d.payroll.totals?.net)} <span className="text-[13px] font-medium text-muted">IQD</span></div>
             <div className="grid grid-cols-2 gap-2 text-[12.5px]">
               {(["morning", "evening"] as const).map((s) => (
                 <div key={s} className="rounded-md bg-surface-2 px-3 py-2"><div className="flex items-center gap-1.5 text-muted">{s === "evening" && <Moon className="size-3.5" />}{to(s)}</div>
-                  <div className="tabular font-semibold" dir="ltr" style={{ textAlign: "start" }}>{fmtNum(d.payroll.totals?.byShift?.[s]?.net ?? 0)}</div></div>
+                  <div className="tabular font-semibold">{fmtNum(d.payroll.totals?.byShift?.[s]?.net ?? 0)}</div></div>
               ))}
             </div>
             <div className="flex justify-between border-t border-border pt-2 text-[12.5px]"><span className="text-muted">{t("dash.advances")}</span><span className="tabular font-semibold" dir="ltr">{fmtNum(d.advancesOutstanding)}</span></div>
@@ -102,14 +103,14 @@ export default function Dashboard(_: { route: string[] }) {
       byDepartment: { show: !!d.employees?.byDepartment?.length, el: <DashCard icon={<Users />} title={t("dash.byDepartment")}>
         <Bars data={(d.employees?.byDepartment ?? []).map((x: any) => ({ label: x.k, value: x.n }))} /></DashCard> },
       recent: { show: !!d.recent?.length, el: <DashCard icon={<Activity />} title={t("dash.recent")} onMore={() => navigate("users")}>
-        {list(d.recent, (r) => <li key={r.id} className={li}><span className="w-24 shrink-0 text-[12px] text-muted">{fmtDateTime(r.ts, lang).split(",").pop()}</span>
-          <Badge tone={r.action === "delete" ? "danger" : r.action === "create" ? "success" : "neutral"}>{t(`act.${r.action}` as Key) ?? r.action}</Badge>
-          <span className="min-w-0 flex-1 truncate" dir="auto">{r.summary}</span><span className="text-[12px] text-muted" dir="ltr">{r.username}</span></li>)}</DashCard> },
+        {list(d.recent, (r) => <li key={r.id} className={li}><span className="w-32 shrink-0 text-[12px] tabular text-muted">{fmtDateTime(r.ts, lang)}</span>
+          <Badge tone={r.action === "delete" ? "danger" : r.action === "create" ? "success" : "neutral"}>{t(`act.${r.action}` as Key)}</Badge>
+          <span className="min-w-0 flex-1 truncate"><bdi>{logSummary(i18n, r)}</bdi></span></li>)}</DashCard> },
     };
   }, [d, t, lang, to, can]); // eslint-disable-line
 
   if (loading && !d) return <><PageHeader title={t("dash.title")} subtitle={t("dash.sub")} /><div className="grid gap-4 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div></>;
-  if (!d) return null;
+  if (!d) return <><PageHeader title={t("dash.title")} subtitle={t("dash.sub")} /><EmptyState title={errorText(t, error)} action={<Button onClick={() => void reload()}>{t("a.retry")}</Button>} /></>;
   const name = user?.full_name || user?.username || "";
   const alerts = ["upcoming", "pendingLeaves", "incomplete", "endingAssign", "endingContracts", "overdueTasks", "retiring"].some((k) => cards[k]?.show);
   return (
@@ -133,7 +134,7 @@ export default function Dashboard(_: { route: string[] }) {
           <Stat compact icon={<Users />} tone="accent" label={t("dash.activeEmployees")} value={d.employees.active} onClick={() => navigate("employees")} />
           <Stat compact icon={<FileText />} label={t("dash.newRecords")} value={d.newRecords} onClick={() => navigate("archive")} />
           <Stat compact icon={<FileWarning />} tone={d.incompleteCount ? "warning" : "neutral"} label={t("dash.incomplete")} value={d.incompleteCount} onClick={() => navigate("documents")} />
-          <Stat compact icon={<AlarmClock />} tone={d.pendingLeaves?.length ? "warning" : "neutral"} label={t("dash.pendingLeaves")} value={d.pendingLeaves?.length ?? 0} onClick={() => navigate("leaves")} />
+          <Stat compact icon={<AlarmClock />} tone={d.pendingLeavesCount ? "warning" : "neutral"} label={t("dash.pendingLeaves")} value={d.pendingLeavesCount ?? 0} onClick={() => navigate("leaves")} />
           <Stat compact icon={<CalendarDays />} label={t("dash.onLeave")} value={d.onLeaveToday} onClick={() => navigate("leaves")} />
           <Stat compact icon={<Award />} label={t("dash.activeAssign")} value={d.activeAssignments} onClick={() => navigate("assignments")} />
         </div>
@@ -143,7 +144,7 @@ export default function Dashboard(_: { route: string[] }) {
         onPointerMove={lp.handlers.onPointerMove} onPointerUp={lp.handlers.onPointerUp} onPointerLeave={lp.handlers.onPointerLeave}>
         {order.filter((k) => cards[k]?.show).map((k, i) => (
           <div key={k} data-flip={k} data-sort-id={k} data-sort-group={nav.arranging ? "dash" : undefined}
-            className={cn("mb-4 break-inside-avoid", nav.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), nav.arranging && "cursor-grab")}
+            className={cn("mb-4 break-inside-avoid", nav.arranging && (i % 2 ? "u-jiggle-b" : "u-jiggle"), nav.arranging && "cursor-grab [&_a]:pointer-events-none")}
             onPointerDown={nav.arranging ? sort.start(k, "dash") : undefined}>
             {cards[k].el}
           </div>

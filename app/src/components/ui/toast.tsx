@@ -1,5 +1,6 @@
 import { Check, CircleExclamationPoint, Info, X } from "lucide-react";
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { topDialog, useTopLayer } from "../../lib/toplayer";
 import { cn } from "../../lib/utils";
 
 type Kind = "success" | "error" | "info";
@@ -20,16 +21,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((l) => [...l.slice(-4), { id, kind, text, ...opts }]);
     setTimeout(() => dismiss(id), kind === "error" ? 7000 : opts.action ? 6000 : 3500);
   }, [dismiss]);
-  const value: Ctx = {
+  // one stable object: showing a message must not re-render every page and form that can show one
+  const value = useMemo<Ctx>(() => ({
     show,
     success: (t, o) => show("success", t, o),
     error: (t, detail) => show("error", t, { detail }),
     info: (t, o) => show("info", t, o),
-  };
+  }), [show]);
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(box, items.length > 0, items[items.length - 1]?.id);
   return (
     <C.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 end-5 z-[9000] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
+      <div ref={box} popover="manual" // over a dialog: on the side away from its Save button
+        className={cn("u-layer pointer-events-none fixed z-[9000] w-[380px] max-w-[calc(92*var(--vw))] flex-col gap-2 [&:popover-open]:flex", topDialog() ? "start-5" : "end-5")}
+        style={{ bottom: "calc(var(--dock-h) + 20px)" }} role="status" aria-live="polite">
         {items.map((x) => (
           <div key={x.id} className={cn("pointer-events-auto flex items-start gap-3 rounded-lg border border-border bg-surface p-3 shadow-xl",
             x.leaving ? "u-toast-out" : "u-toast-in")}>

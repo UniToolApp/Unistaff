@@ -98,6 +98,9 @@ KIND_TITLES: dict[str, tuple[str, str]] = {
     "assets": ("العهد", "Assets"), "tasks": ("المهام", "Tasks"), "payroll_items": ("المخصصات والاستقطاعات", "Payroll items"),
     "advances": ("السلف", "Advances"), "advance_payments": ("أقساط السلف", "Advance payments"),
     "personal_docs": ("المستمسكات الرسمية", "Official papers"),
+    # not record kinds: what the activity log also names
+    "payroll": ("كشف الرواتب", "Payroll sheet"), "rules": ("القواعد", "Rules"), "lists": ("القوائم المحفوظة", "Saved lists"),
+    "reports": ("التقارير", "Reports"), "doc_templates": ("قوالب الكتب", "Letter templates"), "users": ("المستخدمون", "Users"),
 }
 
 

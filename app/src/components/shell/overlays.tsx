@@ -1,16 +1,19 @@
 import { ArrowLeft, ArrowRight, CornerDownLeft, FileText, ListTodo, Search, ServerCrash, Upload, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, isTauri } from "../../lib/engine";
-import { useI18n, type Key } from "../../lib/i18n";
+import { errorText, useI18n, type Key } from "../../lib/i18n";
 import { useNav } from "../../lib/navprefs";
-import { KIND_PAGE, PAGES } from "../../lib/pages";
-import { back, forward, navigate } from "../../lib/router";
+import { PAGES, recordHref } from "../../lib/pages";
+import { back, forward, navigate, openHref } from "../../lib/router";
 import { useSession } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
+import { topDialog } from "../../lib/toplayer";
+import { redoLast, undoLast } from "../../lib/undo";
 import { cn, debounce } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Kbd } from "../ui/input";
+import { useToast } from "../ui/toast";
 
 // ----------------------------------------------------------------------------- command palette
 export function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -26,7 +29,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
   const icons: Record<string, any> = { employees: Users, documents: FileText, tasks: ListTodo };
   const items = [
     ...pages.map((p) => ({ key: "p" + p.id, icon: p.icon, title: t(p.label), sub: "", hint: "", go: () => navigate(p.id), group: "pal.pages" as Key })),
-    ...recs.map((r) => ({ key: r.kind + r.id, icon: icons[r.kind] ?? FileText, title: r.title, sub: r.sub, hint: r.hint, go: () => navigate(KIND_PAGE[r.kind] ?? r.kind, r.id), group: "pal.records" as Key })),
+    ...recs.map((r) => ({ key: r.kind + r.id, icon: icons[r.kind] ?? FileText, title: r.title, sub: r.sub, hint: r.hint, go: () => openHref(recordHref(r.kind, r.id)), group: "pal.records" as Key })),
   ];
   useEffect(() => { listRef.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
   const run = (i: number) => { const it = items[i]; if (it) { onClose(); it.go(); } };
@@ -39,11 +42,11 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-            if (e.key === "Enter") run(active);
+            if (e.key === "Enter") { e.preventDefault(); run(active); }
           }}
-          className="h-10 w-full rounded-md border border-border-strong/80 bg-surface px-3 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/40" />
+          aria-label={t("sc.search")} className="h-10 w-full rounded-md border border-border-strong/80 bg-surface px-3 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/40" />
       </div>
-      <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
+      <div ref={listRef} className="max-h-[calc(52*var(--vh))] overflow-y-auto p-2">
         {items.length === 0 && <div className="py-8 text-center text-[13px] text-muted">{t("c.noResults")}</div>}
         {items.map((it, i) => {
           const head = it.group !== last ? it.group : null;
@@ -98,7 +101,7 @@ export function EngineDown({ detail, onRestarted }: { detail: string; onRestarte
   };
   return (
     <div className="u-fade fixed inset-0 z-[9800] grid place-items-center bg-bg p-6">
-      <div className="w-[min(92vw,520px)] text-center">
+      <div className="w-[min(calc(92*var(--vw)),520px)] text-center">
         <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-danger-soft text-danger"><ServerCrash className="size-8" /></div>
         <h1 className="font-kufi text-[22px] font-bold">{t("err.engine.title")}</h1>
         <p className="mt-2 text-[13.5px] text-muted">{t("err.engine.text")}</p>
@@ -117,6 +120,8 @@ export function EngineDown({ detail, onRestarted }: { detail: string; onRestarte
 export function Gestures({ onPalette, onHelp, onLock }: { onPalette: () => void; onHelp: () => void; onLock?: () => void }) {
   const nav = useNav();
   const { look, set } = useTheme();
+  const { t } = useI18n();
+  const toast = useToast();
   const [swipe, setSwipe] = useState<{ dir: "back" | "fwd"; p: number } | null>(null);
   const [zoomPill, setZoomPill] = useState<number | null>(null);
   const acc = useRef(0);
@@ -132,7 +137,15 @@ export function Gestures({ onPalette, onHelp, onLock }: { onPalette: () => void;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l" && onLock) { e.preventDefault(); onLock(); return; }
       if (e.key === "F11") { e.preventDefault(); nav.setFocus(!nav.focus); return; }
       if (e.key === "Escape") { if (nav.arranging) nav.setArranging(false); else if (nav.focus && !document.querySelector("dialog[open]")) nav.setFocus(false); }
-      if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const isBack = (e.key === "ArrowLeft") !== rtl; if (isBack) back(); else forward(); return; }
+      if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); if (topDialog()) return; const isBack = (e.key === "ArrowLeft") !== rtl; if (isBack) back(); else forward(); return; }
+      // in a text field Ctrl+Z stays the field's own; elsewhere it brings back what was deleted
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === "z" || k === "y") && !typing && !topDialog()) {
+        e.preventDefault();
+        const redo = k === "y" || e.shiftKey;
+        void (redo ? redoLast() : undoLast()).then((ok) => { if (ok) toast.success(t(redo ? "c.redone" : "c.restored")); }).catch((er) => toast.error(errorText(t, er)));
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
         e.preventDefault();
         const z = e.key === "0" ? 100 : Math.max(80, Math.min(140, look.zoom + (e.key === "-" ? -10 : 10)));
@@ -149,7 +162,7 @@ export function Gestures({ onPalette, onHelp, onLock }: { onPalette: () => void;
         set({ zoom: z }); showZoom(z);
         return;
       }
-      if (Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5) return;
+      if (Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || topDialog()) return; // never leave a half-filled form
       if ((e.target as HTMLElement).closest(".overflow-auto, .overflow-x-auto")) {
         const el = (e.target as HTMLElement).closest(".overflow-auto, .overflow-x-auto") as HTMLElement;
         if (el.scrollWidth > el.clientWidth + 1) return;
@@ -170,7 +183,7 @@ export function Gestures({ onPalette, onHelp, onLock }: { onPalette: () => void;
     window.addEventListener("keydown", key);
     window.addEventListener("wheel", wheel, { passive: false });
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("wheel", wheel); };
-  }, [nav, look.zoom, set, onPalette, onHelp, rtl]);
+  }, [nav, look.zoom, set, onPalette, onHelp, onLock, rtl, toast, t]);
   return (
     <>
       {swipe && (

@@ -11,6 +11,8 @@ interface Session {
   ready: boolean;
   locked: boolean;
   pin: boolean;
+  idleMinutes: number;
+  /** why the first contact with the engine failed */ failed: string | null;
   needsSetup: boolean;
   user: User | null;
   perms: Record<string, "read" | "write" | undefined>;
@@ -23,16 +25,17 @@ interface Session {
 const Ctx = createContext<Session>(null!);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [st, setSt] = useState<{ ready: boolean; needsSetup: boolean; user: User | null; perms: any; locked: boolean; pin: boolean }>({ ready: false, needsSetup: false, user: null, perms: {}, locked: false, pin: false });
+  const [st, setSt] = useState<{ ready: boolean; needsSetup: boolean; user: User | null; perms: any; locked: boolean; pin: boolean; idleMinutes: number; failed: string | null }>(
+    { ready: false, needsSetup: false, user: null, perms: {}, locked: false, pin: false, idleMinutes: 0, failed: null });
   const [schema, setSchema] = useState<Record<string, KindDef>>({});
-  const setStatus = useCallback((s: any) => setSt({ ready: true, needsSetup: s.needsSetup, user: s.user, perms: s.permissions || {}, locked: !!s.locked, pin: !!s.pin }), []);
+  const setStatus = useCallback((s: any) => setSt({ ready: true, needsSetup: s.needsSetup, user: s.user, perms: s.permissions || {}, locked: !!s.locked, pin: !!s.pin, idleMinutes: s.idleMinutes ?? 0, failed: null }), []);
   const refresh = useCallback(async () => {
     const s = await api.authStatus();
     if (!s.locked) setSchema(await api.schema());
     setStatus(s);
   }, [setStatus]);
-  useEffect(() => { refresh().catch(() => setSt((x) => ({ ...x, ready: true }))); }, [refresh]);
-  useEffect(() => onAuthLost(() => { void refresh(); }), [refresh]);
+  useEffect(() => { refresh().catch((e) => setSt((x) => ({ ...x, ready: true, failed: e?.message || String(e) }))); }, [refresh]);
+  useEffect(() => onAuthLost(() => { refresh().catch(() => undefined); }), [refresh]);
   const can = useCallback((group: string | null, level: "read" | "write" = "read") => {
     if (!st.user) return false;
     if (!group) return true;

@@ -4,7 +4,7 @@ import { api, call } from "../../lib/engine";
 import { useI18n } from "../../lib/i18n";
 import { navigate } from "../../lib/router";
 import type { FieldDef } from "../../lib/session";
-import { cn, fmtDate, fmtMonth, fmtNum } from "../../lib/utils";
+import { cn, fmtDate, fmtMonth, fmtNum, fmtNum2 } from "../../lib/utils";
 import { Badge, toneOf } from "../ui/badge";
 import { Switch } from "../ui/controls";
 import { DatePicker, MonthPicker } from "../ui/datepicker";
@@ -61,12 +61,13 @@ export function Combo({ value, onChange, suggestions, invalid, builtIn = [], pla
   return (
     <>
       <div className="relative">
-        <Input ref={ref} value={shown} invalid={invalid} placeholder={placeholder} className="pe-8"
+        <Input ref={ref} role="combobox" aria-expanded={open} aria-autocomplete="list" value={shown} invalid={invalid} placeholder={placeholder} className="pe-8"
           onChange={(e) => { set(e.target.value); setTyping(true); setOpen(true); setActive(-1); }}
           onFocus={() => { setTyping(false); setOpen(true); }} onClick={() => setOpen(true)}
           onBlur={() => { if (typeof value === "string" && value !== value.replace(/\s+/g, " ").trim()) onChange(value.replace(/\s+/g, " ").trim()); }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+            else if (e.key === "Tab") setOpen(false);
             else if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(list.length - 1, i + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
             else if (e.key === "Enter" && open && active >= 0 && list[active]) { e.preventDefault(); pick(list[active].value); }
@@ -117,7 +118,7 @@ export function FieldInput({ f, value, onChange, invalid, suggestions }: { f: Fi
   const { to } = useI18n();
   switch (f.type) {
     case "longtext": return <Textarea value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} />;
-    case "int": return <Input type="number" dir="ltr" value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
+    case "int": return <Input type="number" min={0} step={1} dir="ltr" value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
     case "money":
     case "percent":
       return <MoneyInput value={value} onChange={onChange} invalid={invalid} suffix={f.type === "percent" ? "%" : "IQD"} />;
@@ -131,18 +132,26 @@ export function FieldInput({ f, value, onChange, invalid, suggestions }: { f: Fi
     case "combo": return <Combo value={value ?? ""} onChange={onChange} suggestions={suggestions?.[f.key] ?? []} builtIn={f.options} invalid={invalid} />;
     default:
       if (LIST_KEYS.has(f.key)) return <Combo value={value ?? ""} onChange={onChange} suggestions={suggestions?.[f.key] ?? []} invalid={invalid} />;
-      if (["from_time", "to_time"].includes(f.key)) return <Input type="time" dir="ltr" value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} />;
+      if (["from_time", "to_time", "check_in", "check_out"].includes(f.key)) return <Input type="time" dir="ltr" value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} />;
       return <Input value={value ?? ""} invalid={invalid} onChange={(e) => onChange(e.target.value)} dir={["email", "phone", "national_id", "emp_no", "doc_no", "serial_no"].includes(f.key) ? "ltr" : undefined} />;
   }
 }
 
+/** Arabic keyboards type ٠١٢…: read them as 012… */
+const latinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/٫/g, ".");
+
 export function MoneyInput({ value, onChange, invalid, suffix }: { value: any; onChange: (v: number | null) => void; invalid?: boolean; suffix?: string }) {
   const [focus, setFocus] = useState(false);
-  const shown = focus ? (value ?? "") : value === null || value === undefined || value === "" ? "" : fmtNum(value);
+  const [text, setText] = useState("");
+  const shown = focus ? text : value === null || value === undefined || value === "" ? "" : fmtNum2(value);
   return (
     <div className="relative">
-      <Input dir="ltr" inputMode="decimal" value={shown} invalid={invalid} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} className="tabular pe-12"
-        onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); onChange(v === "" ? null : Number(v)); }} />
+      <Input dir="ltr" inputMode="decimal" value={shown} invalid={invalid} onFocus={() => { setText(value === null || value === undefined ? "" : String(value)); setFocus(true); }} onBlur={() => setFocus(false)} className="tabular pe-12"
+        onChange={(e) => {
+          // keep what is typed until the field is left, so "12." can become "12.5"
+          const v = latinDigits(e.target.value).replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+          setText(v); onChange(v === "" || v === "." ? null : Number(v));
+        }} />
       {suffix && <span className="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-[11px] text-muted" dir="ltr">{suffix}</span>}
     </div>
   );
@@ -171,8 +180,8 @@ export function Cell({ f, row, k }: { f?: FieldDef; row: any; k: string }) {
     case "bool": return v ? <Check className="size-4 text-success" /> : <span className="text-muted/60">—</span>;
     case "select": return STATUSY.has(k) && k !== "degree" ? <Badge tone={toneOf(v)} dot={k === "status"}>{to(v)}</Badge> : <span>{to(v)}</span>;
     case "int": return <span className="tabular">{v}</span>;
-    case "combo": return <span className="block max-w-[340px] truncate" dir="auto">{to(v)}</span>;
-    default: return <span className={cn("block max-w-[340px] truncate", k === "full_name" && "font-medium")} dir="auto">{String(v)}</span>;
+    case "combo": return <span className="block max-w-[340px] truncate"><bdi>{to(v)}</bdi></span>;
+    default: return <span className={cn("block max-w-[340px] truncate", k === "full_name" && "font-medium")}><bdi>{String(v)}</bdi></span>;
   }
 }
 
