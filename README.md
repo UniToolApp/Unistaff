@@ -24,14 +24,14 @@
 
 <p align="center"><img src="docs/screenshots/demo.gif" width="860" alt="A short tour: dashboard, employees, new employee, employee file, leave limits, payroll"></p>
 
-## What's new in 0.3.0
+## What's new in 0.4.0
 
-- **Add employee:** job title, specialization, university, department, division and unit are typed once and offered afterwards. Grade and stage are optional.
-- **Official papers in the employee form:** each paper is scanned or attached as its own named file, and new names are kept for the next employee.
-- **Leave limit and hourly leave:** days over a monthly or yearly limit, and hourly leave, are deducted from the next month's salary.
-- **Advances:** repaid over a number of months or by a fixed installment, with an optional late fine.
-- **Top bar** shows every section's name, and buttons use the app's colour in light and dark mode.
-- **Excel and PDF reports** follow the department's template, and wrapped Arabic lines in PDFs now read in the right order.
+- **Payroll and advances:** an installment never exceeds what the salary holds, payments made by hand are not taken again, and a sheet whose data changed must be recalculated before approval.
+- **Leave and career:** a leave across the new year uses each year's balance, and entering an old promotion no longer changes the current grade.
+- **Safer data:** a damaged backup is refused before anything is touched, and Ctrl+Z restores a deletion.
+- **Forms:** closing with unsaved changes asks first, and Save stays in view at every text size.
+- **Bottom dock:** fits the window, groups the sections, and has search, theme and lock.
+- **Import:** Arabic Windows CSV files, dates such as 5/3/1990, and duplicates inside the file.
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
