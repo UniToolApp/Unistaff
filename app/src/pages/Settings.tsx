@@ -21,7 +21,7 @@ import { useSession } from "../lib/session";
 import { useTheme, type Accent, type Backdrop, type Density, type Motion, type NavTone, type Theme } from "../lib/theme";
 import { useAsync } from "../lib/useAsync";
 import { resetSuggestions } from "../components/records/fields";
-import { cn, fmtBytes, fmtDateTime } from "../lib/utils";
+import { cn, fmtBytes, fmtDateTime, today } from "../lib/utils";
 
 type Sec = "appearance" | "nav" | "language" | "security" | "data" | "lists" | "rules" | "templates" | "about";
 
@@ -311,7 +311,7 @@ function Data() {
       <Card>
         <CardHeader title={t("set.data")} />
         <Row label={t("set.backup")}>
-          {writable && <Button variant="primary" onClick={async () => { await job.exportFile({ method: "backup.create", params: {}, name: `UniStaff-${new Date().toISOString().slice(0, 10)}`, ext: "zip" }); void reload(); }}><DatabaseBackup />{t("set.backup")}</Button>}
+          {writable && <Button variant="primary" onClick={async () => { await job.exportFile({ method: "backup.create", params: {}, name: `UniStaff-${today()}`, ext: "zip" }); void reload(); }}><DatabaseBackup />{t("set.backup")}</Button>}
         </Row>
         <Row label={t("set.restore")}>
           {writable && <Button onClick={async () => { const f = await pickFiles({ multiple: false, extensions: ["zip"] }); if (f[0]) void restore(f[0]); }}><ArchiveRestore />{t("set.restore")}</Button>}
@@ -372,15 +372,13 @@ const RULE_SECTIONS: { title: Key; fields: RuleField[] }[] = [
     { path: ["alerts", "assignmentDays"], label: "set.r.assignmentDays", kind: "num" }, { path: ["alerts", "retirementDays"], label: "set.r.retirementDays", kind: "num" },
     { path: ["alerts", "paperDays"], label: "set.r.paperDays", kind: "num" }, { path: ["alerts", "payrollDay"], label: "set.r.payrollDay", kind: "num" },
   ] },
-  { title: "set.sec.year", fields: [
-    { path: ["adminYear", "year"], label: "set.r.year", kind: "num" }, { path: ["adminYear", "startMonth"], label: "set.r.startMonth", kind: "num" },
-  ] },
 ];
 
 function Rules() {
   const { t, to } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
+  const session = useSession();
   const { data, loading, setData } = useAsync<any>(() => call("rules.get"), []);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -397,11 +395,13 @@ function Rules() {
   };
   const save = async () => {
     setBusy(true);
-    try { setData(await call("rules.save", { rules: data })); setDirty(false); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
+    // the forms follow some rules (the evening shift for every degree), so they are read again
+    try { setData(await call("rules.save", { rules: data })); setDirty(false); toast.success(t("set.rulesSaved")); void session.refresh(); } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
   };
   const resetSec = async (sec: string) => {
     if (!(await confirm({ title: t("set.resetSection"), confirm: t("a.reset") }))) return;
-    try { setData(await call("rules.reset", { section: sec })); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); }
+    // only this section: changes not saved yet in the others stay on the page
+    try { const r = await call("rules.reset", { section: sec }); setData((d: any) => ({ ...d, [sec]: r[sec] })); void session.refresh(); toast.success(t("set.rulesSaved")); } catch (e) { toast.error(errorText(t, e)); }
   };
   const num = (p: string[], money = false) => (
     <Input type="number" step="any" min={0} dir="ltr" className={money ? "w-36" : "w-24"} value={get(p) ?? ""} onChange={(e) => put(p, e.target.value === "" ? 0 : Number(e.target.value))} />
@@ -550,7 +550,7 @@ function Weekend({ value, onChange }: { value: number[]; onChange: (v: number[])
   const { lang } = useI18n();
   // Python weekday numbers (0 = Monday); shown Saturday first
   const order = [5, 6, 0, 1, 2, 3, 4];
-  const name = (d: number) => new Date(2024, 0, 1 + d).toLocaleDateString(lang === "ar" ? "ar-IQ" : "en-GB", { weekday: "short" });
+  const name = (d: number) => new Date(2024, 0, 1 + d).toLocaleDateString(lang === "ar" ? "ar-IQ" : "en-GB", { weekday: lang === "ar" ? "long" : "short" });
   return (
     <div className="flex flex-wrap gap-1">
       {order.map((d) => {

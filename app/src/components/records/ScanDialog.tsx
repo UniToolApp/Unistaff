@@ -122,7 +122,7 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
             <ScanLine />{scanning ? t("scan.scanning") : pages.length && !photo ? t("scan.more") : t("scan.start")}
           </Button>
         </aside>
-        <section className="relative min-w-0 overflow-y-auto p-5" style={{ maxHeight: "62vh" }}>
+        <section className="relative min-w-0 overflow-y-auto p-5" style={{ maxHeight: "calc(62 * var(--vh))" }}>
           {err && <div className="u-fade mb-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-[13px] text-danger">{err}</div>}
           {pages.length === 0 && !scanning ? (
             <div className="grid h-full min-h-[380px] place-items-center text-center">

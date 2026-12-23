@@ -28,6 +28,7 @@ export async function pickFiles(opts: { multiple?: boolean; extensions?: string[
     input.multiple = opts.multiple ?? true;
     if (opts.extensions) input.accept = opts.extensions.map((e) => "." + e).join(",");
     input.onchange = async () => resolve(await Promise.all(Array.from(input.files || []).map(fileToPicked)));
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }

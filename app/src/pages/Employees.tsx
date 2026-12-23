@@ -25,7 +25,7 @@ import { recordHref } from "../lib/pages";
 import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
 import { useAsync } from "../lib/useAsync";
-import { cn, fmtDate, fmtMonth, fmtNum } from "../lib/utils";
+import { cn, fmtDate, fmtMonth, fmtNum, logVal, thisMonth } from "../lib/utils";
 import { TemplateDialog } from "./Documents";
 
 const TABS_KEY = "unistaff.openEmployees";
@@ -64,16 +64,16 @@ function RecordTabs({ tabs, active, onClose, onReorder }: { tabs: { id: number; 
           className={cn("group flex max-w-[200px] shrink-0 items-center gap-1.5 overflow-hidden rounded-t-md pb-2 pe-1.5 ps-3 pt-1 text-[13px] transition-[max-width,opacity] duration-200",
             x.id === active ? "font-semibold" : "text-muted hover:bg-surface-2/60 hover:text-fg", closing === x.id && "max-w-0 opacity-0")}>
           <a href={`#/employees/${x.id}`} className="truncate">{x.name}</a>
-          <button aria-label={t("a.close")} onClick={() => close(x.id)} className="grid size-5 place-items-center rounded text-muted opacity-60 hover:bg-surface-2 hover:opacity-100"><X className="size-3" /></button>
+          <button type="button" aria-label={t("a.close")} onClick={() => close(x.id)} className="grid size-5 place-items-center rounded text-muted opacity-60 hover:bg-surface-2 hover:opacity-100"><X className="size-3" /></button>
         </div>
       ))}
-      {line && <span className="absolute -bottom-px h-[2px] rounded-full bg-accent transition-[left,width] duration-300 ease-[var(--ease-out)]" style={{ left: line.x, width: line.w }} />}
+      {line && <span className="absolute bottom-0 h-[2px] rounded-full bg-accent transition-[left,width] duration-300 ease-[var(--ease-out)]" style={{ left: line.x, width: line.w }} />}
     </div>
   );
 }
 
 export default function Employees({ route }: { route: string[] }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { schema, can } = useSession();
   const job = useJob();
   const ot = useOpenTabs();
@@ -82,7 +82,7 @@ export default function Employees({ route }: { route: string[] }) {
   const [reload, setReload] = useState(0);
   useEffect(() => { setCreating(route[1] === "new"); }, [route[1]]); // eslint-disable-line
   const id = route[1] && /^\d+$/.test(route[1]) ? Number(route[1]) : null;
-  if (id) return <><RecordTabs tabs={ot.tabs} active={id} onClose={ot.close} onReorder={ot.setTabs} /><EmployeeFile id={id} onName={(n) => ot.add(id, n)} /></>;
+  if (id) return <><RecordTabs tabs={ot.tabs} active={id} onClose={ot.close} onReorder={ot.setTabs} /><EmployeeFile id={id} onName={(n) => ot.add(id, n)} onMissing={() => ot.close(id)} /></>;
   return (
     <>
       <RecordTabs tabs={ot.tabs} active={null} onClose={ot.close} onReorder={ot.setTabs} />
@@ -91,7 +91,7 @@ export default function Employees({ route }: { route: string[] }) {
       <KindView kind="employees" reloadKey={reload} onOpen={(r) => navigate("employees", r.id)}
         extraMenu={(r) => [
           { label: t("a.viewFile"), icon: FolderOpen, run: () => navigate("employees", r.id) },
-          { label: t("emp.file.print"), icon: Printer, run: () => void job.exportFile({ method: "reports.export", params: { name: "employee_file", params: { employee_id: r.id }, format: "pdf", lang: "ar" }, name: r.full_name, ext: "pdf" }) },
+          { label: t("emp.file.print"), icon: Printer, run: () => void job.exportFile({ method: "reports.export", params: { name: "employee_file", params: { employee_id: r.id }, format: "pdf", lang }, name: r.full_name, ext: "pdf" }) },
         ]} />
       {schema.employees && <RecordForm kind={schema.employees} open={creating} initial={null}
         onClose={() => { setCreating(false); navigate("employees"); }} onSaved={(r) => { setCreating(false); navigate("employees", r.id); }} />}
@@ -100,7 +100,7 @@ export default function Employees({ route }: { route: string[] }) {
   );
 }
 
-function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void }) {
+function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: string) => void; onMissing: () => void }) {
   const { t, tf, tk, to, lang } = useI18n();
   const { schema, can } = useSession();
   const job = useJob();
@@ -119,6 +119,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
     onName(p.employee.full_name);
     if (nav.prefs.pinLast) nav.setPinned({ kind: "employees", id, title: p.employee.full_name });
   }, [p?.employee?.full_name]); // eslint-disable-line
+  useEffect(() => { if (error?.code === "not_found") onMissing(); }, [error]); // eslint-disable-line
   const setPhoto = async (f: Picked) => {
     try { await call("employees.setPhoto", { id, data: f.data, path: f.path }); reload(); toast.success(t("c.saved")); } catch (er) { toast.error(errorText(t, er)); }
   };
@@ -136,6 +137,10 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
   );
   return (
     <>
+      {e.deleted_at && (
+        <div className="mb-5 flex items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-[13px] text-danger"><Trash className="size-4" /><span className="flex-1">{t("emp.file.deleted")}</span>
+          {writable && <Button size="sm" onClick={async () => { try { await api.restore("employees", [id]); reload(); } catch (er) { toast.error(errorText(t, er)); } }}>{t("a.restore")}</Button>}</div>
+      )}
       <div className="mb-6 flex flex-wrap items-start gap-4 border-b border-border pb-5">
         <Button size="icon" variant="ghost" aria-label={t("a.back")} title={t("a.back")} onClick={() => navigate("employees")}><ArrowBack /></Button>
         <Avatar photo={p.photo} name={e.full_name} writable={writable} onMenu={(ev) => openMenu(ev, [
@@ -152,7 +157,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
             <span>{e.job_title}</span>·<span>{to(e.degree)}{e.specialization ? ` — ${e.specialization}` : ""}</span>
             {e.emp_no && <><span>·</span><span dir="ltr">#{e.emp_no}</span></>}
             <Badge tone={toneOf(e.status)} dot>{to(e.status)}</Badge>
-            {e.degree === "bachelor" && <Badge tone={e.shift === "morning" ? "neutral" : "warning"}>{e.shift === "evening" ? <Moon className="size-3" /> : <Sun className="size-3" />}{to(e.shift)}</Badge>}
+            {(e.degree === "bachelor" || e.shift !== "morning") && e.shift && <Badge tone={e.shift === "morning" ? "neutral" : "warning"}>{e.shift === "evening" ? <Moon className="size-3" /> : <Sun className="size-3" />}{to(e.shift)}</Badge>}
             {e.grade != null && <Badge>{t("set.grade", { n: e.grade })}{e.stage != null ? ` / ${e.stage}` : ""}</Badge>}
           </div>
         </div>
@@ -200,7 +205,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
               </div>
             </Card>
             {p.salary && (
-              <Card><CardHeader title={t("emp.file.salary")} description={fmtMonth(new Date().toISOString().slice(0, 7), lang)}
+              <Card className="lg:col-span-2 2xl:col-span-1"><CardHeader title={t("emp.file.salary")} description={fmtMonth(thisMonth(), lang)}
                 actions={can("finance", "write") && <Button size="sm" variant="ghost" onClick={() => setSal(true)}><Pencil />{t("sal.edit")}</Button>} />
                 <div className="space-y-3 p-5">
                   {p.salary.map((ln: any) => (
@@ -223,7 +228,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
         {tab === "info" && (
           <Card className="p-5">
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-              {schema.employees?.fields.filter((f) => visible(f, e) && f.key !== "notes").map((f) => info(f.key))}
+              {schema.employees?.fields.filter((f) => visible(f, e, schema.employees) && f.key !== "notes").map((f) => info(f.key))}
             </div>
             {e.notes && <div className="mt-5 border-t border-border pt-4 text-[13px]"><div className="text-[11.5px] text-muted">{tf("notes")}</div><p className="whitespace-pre-wrap">{e.notes}</p></div>}
           </Card>
@@ -246,7 +251,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
               <Card className="flex flex-wrap items-center gap-4 p-4 xl:col-span-2">
                 {(p.salary ?? []).map((ln: any) => (
                   <div key={ln.shift} className="min-w-40"><div className="text-[12px] text-muted">{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")} · {tf("net")}</div>
-                    <div className="tabular text-[20px] font-bold" dir="ltr" style={{ textAlign: "start" }}>{fmtNum(ln.net)}</div></div>
+                    <div className="tabular text-[20px] font-bold">{fmtNum(ln.net)}</div></div>
                 ))}
                 <span className="flex-1" />
                 <Button variant="primary" onClick={() => setSal(true)}><Pencil />{t("sal.edit")}</Button>
@@ -258,8 +263,8 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
                   {["month", "shift", "gross", "deductions", "net"].map((k) => <th key={k} className="px-4 py-2 text-start font-semibold">{k === "month" ? t("c.month") : tf(k)}</th>)}</tr></thead>
                   <tbody>{p.payrollHistory.map((r: any, i: number) => (
                     <tr key={i} className="border-t border-border"><td className="px-4 py-2">{fmtMonth(r.month, lang)}</td><td className="px-4 py-2">{to(r.shift)}</td>
-                      <td className="px-4 py-2 tabular" dir="ltr">{fmtNum(r.gross)}</td><td className="px-4 py-2 tabular" dir="ltr">{fmtNum(r.deductions)}</td>
-                      <td className="px-4 py-2 font-semibold tabular" dir="ltr">{fmtNum(r.net)}</td></tr>))}</tbody></table>
+                      <td className="px-4 py-2 tabular">{fmtNum(r.gross)}</td><td className="px-4 py-2 tabular">{fmtNum(r.deductions)}</td>
+                      <td className="px-4 py-2 font-semibold tabular">{fmtNum(r.net)}</td></tr>))}</tbody></table>
                 {!p.payrollHistory.length && <div className="py-6 text-center text-[12.5px] text-muted">{t("c.noResults")}</div>}
               </div>
             </Card>
@@ -267,7 +272,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
               <ul className="max-h-96 divide-y divide-border overflow-y-auto">
                 {p.salaryLog.map((r: any) => (
                   <li key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]"><span className="w-28 shrink-0 text-[12px] text-muted">{fmtDate(r.ts, lang)}</span>
-                    <span className="flex-1">{tf(r.field)}</span><span className="tabular text-muted" dir="ltr">{r.old_value ?? "—"} → <b className="text-fg">{r.new_value ?? "—"}</b></span></li>))}
+                    <span className="flex-1">{tf(r.field)}</span><span className="tabular text-muted" dir="ltr">{logVal(r.field, r.old_value, to)} → <b className="text-fg">{logVal(r.field, r.new_value, to)}</b></span></li>))}
                 {!p.salaryLog.length && <li className="py-6 text-center text-[12.5px] text-muted">{t("c.noResults")}</li>}
               </ul>
             </Card>
@@ -277,7 +282,7 @@ function EmployeeFile({ id, onName }: { id: number; onName: (n: string) => void 
         )}
       </div>
       {schema.employees && <RecordForm kind={schema.employees} open={edit} initial={edit ? e : null} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); reload(); }} />}
-      {addKind && schema[addKind] && <RecordForm kind={schema[addKind]} open initial={addKind === "tasks" || addKind === "documents" ? { employee_id: id } : { employee_id: id }}
+      {addKind && schema[addKind] && <RecordForm kind={schema[addKind]} open initial={{ employee_id: id }}
         onClose={() => setAddKind(null)} onSaved={() => { setAddKind(null); reload(); }} />}
       <TemplateDialog open={tpl} onClose={() => setTpl(false)} employeeId={id} />
       <ScanDialog open={photoScan} photo name={e.full_name} onClose={() => setPhotoScan(false)} onDone={(f) => setPhoto(f)} />
@@ -351,7 +356,8 @@ function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
     setBusy(true);
     try {
       const r: any = await call("employees.importCommit", { rows: prev.rows.filter((x: any) => !x.error), skip_duplicates: skip });
-      toast.success(t("emp.import.done", { n: r.added }));
+      toast.success(t("emp.import.done", { n: r.added }) + (r.skipped ? ` · ${t("emp.import.skipped", { n: r.skipped })}` : ""));
+      if (r.failed?.length) toast.error(t("emp.import.failed", { n: r.failed.length, l: r.failed.slice(0, 8).map((x: any) => x.line).join("، ") }));
       onDone(); onClose();
     } catch (e) { toast.error(errorText(t, e)); } finally { setBusy(false); }
   };
@@ -361,7 +367,7 @@ function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
       {!prev ? (
         <div className="text-center">
           <p className="mb-5 text-[13px] text-muted">{t("emp.import.text")}</p>
-          <Button variant="subtle" size="lg" loading={busy} onClick={async () => load(await pickFiles({ multiple: false, extensions: ["xlsx", "csv"] }))}><Upload />{t("emp.import.choose")}</Button>
+          <Button variant="subtle" size="lg" loading={busy} onClick={async () => load(await pickFiles({ multiple: false, extensions: ["xlsx", "xls", "csv"] }))}><Upload />{t("emp.import.choose")}</Button>
           <div className="mt-4 text-[12px] text-muted">{t("c.dropFiles")}</div>
         </div>
       ) : (
@@ -370,14 +376,14 @@ function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
             <span className="text-[13px] font-medium">{t("emp.import.ready", { ok: prev.ok, total: prev.total })}</span>
             <Checkbox checked={skip} onChange={setSkip} label={t("emp.import.skipDup")} />
           </div>
-          <div className="max-h-[50vh] overflow-auto rounded-lg border border-border">
+          <div className="max-h-[calc(50*var(--vh))] overflow-auto rounded-lg border border-border">
             <table className="w-full text-[12.5px]"><thead className="sticky top-0 bg-surface-2"><tr><th className="px-3 py-2 text-start">#</th>
               {prev.columns.map((c: string) => <th key={c} className="whitespace-nowrap px-3 py-2 text-start font-semibold text-muted">{tf(c)}</th>)}<th /></tr></thead>
               <tbody>{prev.rows.map((r: any) => (
                 <tr key={r.line} className={cn("border-t border-border", r.error && "bg-danger-soft/50")}>
                   <td className="px-3 py-1.5 text-muted">{r.line}</td>
                   {prev.columns.map((c: string) => <td key={c} className={cn("whitespace-nowrap px-3 py-1.5", r.error?.field === c && "font-semibold text-danger")}>{String(r.record[c] ?? "")}</td>)}
-                  <td className="px-3 py-1.5">{r.error ? <Badge tone="danger">{r.error.field ? tf(r.error.field) : r.error.code}</Badge> : r.duplicate ? <Badge tone="warning">{t("emp.import.dup")}</Badge> : null}</td>
+                  <td className="px-3 py-1.5">{r.error ? <Badge tone="danger">{r.error.field ? `${tf(r.error.field)}: ${errorText(t, r.error)}` : errorText(t, r.error)}</Badge> : r.duplicate ? <Badge tone="warning">{t("emp.import.dup")}</Badge> : null}</td>
                 </tr>))}</tbody></table>
           </div>
         </>

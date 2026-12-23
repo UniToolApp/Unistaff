@@ -7,7 +7,7 @@ import { Button } from "./button";
 import { Checkbox } from "./controls";
 import { Popover } from "./select";
 
-export interface Col<R> { key: string; label: string; render?: (r: R) => ReactNode; width?: number; align?: "start" | "end" | "center"; sortable?: boolean; nowrap?: boolean }
+export interface Col<R> { key: string; label: string; /** heading shown in place of the label */ head?: ReactNode; render?: (r: R) => ReactNode; width?: number; align?: "start" | "end" | "center"; sortable?: boolean; nowrap?: boolean }
 
 /** Columns shown, hidden and ordered per table, remembered in localStorage. */
 export function useColumns<R>(id: string, all: Col<R>[], defaults?: string[]) {
@@ -33,7 +33,9 @@ export function ColumnsButton<R>({ cols }: { cols: ReturnType<typeof useColumns<
     l.splice(l.indexOf(to), 0, from);
     cols.setKeys(l);
   });
-  const ordered = [...cols.keys, ...cols.all.map((c) => c.key).filter((k) => !cols.keys.includes(k))];
+  // a saved column may no longer exist after an update
+  const known = cols.all.map((c) => c.key);
+  const ordered = [...cols.keys.filter((k) => known.includes(k)), ...known.filter((k) => !cols.keys.includes(k))];
   return (
     <>
       <Button ref={ref} size="icon" variant="ghost" title={t("a.columns")} aria-label={t("a.columns")} onClick={() => setOpen((o) => !o)}><Columns3 /></Button>
@@ -52,7 +54,7 @@ export function ColumnsButton<R>({ cols }: { cols: ReturnType<typeof useColumns<
           })}
         </div>
         <div className="border-t border-border p-1">
-          <button className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-muted hover:bg-surface-2" onClick={cols.reset}>
+          <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-muted hover:bg-surface-2" onClick={cols.reset}>
             <RotateCcw className="size-3.5" />{t("a.reset")}
           </button>
         </div>
@@ -100,7 +102,7 @@ export function DataTable<R extends { id: number | string }>({ cols, rows, selec
   if (!rows.length && empty) return <>{empty}</>;
   return (
     <div ref={wrap} tabIndex={0} onKeyDown={key} onScroll={onScroll} className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-      style={{ maxHeight: maxHeight ?? "calc(100vh - 290px)" }}>
+      style={{ maxHeight: maxHeight ?? "max(320px, calc(100 * var(--vh) - 290px - var(--dock-h)))" }}>
       <table className="w-full border-separate border-spacing-0 text-[13px]">
         <thead className="sticky top-0 z-[2]">
           <tr>
@@ -110,14 +112,14 @@ export function DataTable<R extends { id: number | string }>({ cols, rows, selec
               </th>
             )}
             {cols.map((c) => (
-              <th key={c.key} style={{ width: c.width }} className={cn("h-9 whitespace-nowrap border-b border-border bg-surface-2 px-3 text-[12px] font-semibold text-muted",
+              <th key={c.key} scope="col" aria-sort={sort?.key === c.key ? (sort.desc ? "descending" : "ascending") : undefined} style={{ width: c.width }} className={cn("h-9 whitespace-nowrap border-b border-border bg-surface-2 px-3 text-[12px] font-semibold text-muted",
                 c.align === "end" ? "text-end" : c.align === "center" ? "text-center" : "text-start")}>
                 {c.sortable !== false && onSort ? (
-                  <button className="inline-flex items-center gap-1 hover:text-fg" onClick={() => onSort(c.key)}>
-                    {c.label}
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-fg" onClick={() => onSort(c.key)}>
+                    {c.head ?? c.label}
                     {sort?.key === c.key && (sort.desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
                   </button>
-                ) : c.label}
+                ) : c.head ? <span title={c.label} aria-label={c.label}>{c.head}</span> : c.label}
               </th>
             ))}
           </tr>

@@ -10,7 +10,7 @@ import { call, isTauri } from "../lib/engine";
 import { openExternal } from "../lib/files";
 import { errorText, useI18n } from "../lib/i18n";
 import { useJob } from "../lib/job";
-import { AUTO, autoEnabled, setUpdateState } from "../lib/updates";
+import { AUTO, autoEnabled, rememberCheck } from "../lib/updates";
 import { fmtDate } from "../lib/utils";
 
 export default function Updates() {
@@ -28,9 +28,7 @@ export default function Updates() {
     try {
       const r: any = await call("updates.check", { force });
       setData(r);
-      setUpdateState({ available: r.available, version: r.latest?.version });
-      localStorage.setItem("unistaff.updates.last", String(Date.now()));
-      localStorage.setItem("unistaff.updates.last.v", JSON.stringify({ available: r.available, version: r.latest?.version }));
+      rememberCheck(r);
     } catch (e) { setErr(e); } finally { setChecking(false); }
   };
   useEffect(() => { void check(false); }, []);
@@ -48,7 +46,7 @@ export default function Updates() {
   return (
     <>
       <PageHeader title={t("upd.title")} subtitle={t("upd.sub")}
-        actions={<><Button onClick={() => void openExternal(data?.page ?? "https://github.com/iraqi-man1/unistaff/releases")}><ExternalLink />{t("upd.page")}</Button>
+        actions={<><Button onClick={() => void openExternal(data?.page ?? "https://github.com/UniToolApp/Unistaff/releases")}><ExternalLink />{t("upd.page")}</Button>
           <Button variant="primary" loading={checking} onClick={() => void check(true)}><RefreshCw />{checking ? t("upd.checking") : t("upd.check")}</Button></>} />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">

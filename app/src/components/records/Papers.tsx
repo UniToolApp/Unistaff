@@ -4,7 +4,7 @@ import { api } from "../../lib/engine";
 import { errorText, useI18n } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { useAsync } from "../../lib/useAsync";
-import { cn, fmtDate } from "../../lib/utils";
+import { cn, fmtDate, today as now } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
@@ -31,7 +31,7 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
   const [form, setForm] = useState<any>(null);
   const rows = data?.rows ?? [];
   const have = new Set(rows.map((r: any) => r.paper_type));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = now();
   const del = async (r: any) => {
     if (!(await confirm({ title: t("a.delete"), text: to(r.paper_type), danger: true, confirm: t("a.delete") }))) return;
     try { await api.del("personal_docs", [r.id]); reload(); onChanged?.(); } catch (e) { toast.error(errorText(t, e)); }
@@ -41,7 +41,7 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-2 p-3.5">
         <span className="me-1 text-[12.5px] text-muted">{t("pap.checklist")}</span>
-        {[...ESSENTIAL, ...(lists.paper_type ?? [])].map((k) => (
+        {[...new Set([...ESSENTIAL, ...(lists.paper_type ?? [])])].map((k) => (
           <button key={k} disabled={have.has(k) || !writable} onClick={() => setForm({ employee_id: employeeId, paper_type: k })}
             className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px]",
               have.has(k) ? "border-transparent bg-success-soft text-success" : "border-dashed border-border-strong text-muted hover:border-accent hover:text-accent")}>

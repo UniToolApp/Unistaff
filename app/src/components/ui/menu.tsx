@@ -1,7 +1,9 @@
 import { ClipboardPaste, Copy, Scissors, TextSelect, type LucideIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "../../lib/i18n";
-import { cn } from "../../lib/utils";
+import { topDialog } from "../../lib/toplayer";
+import { cn, uiZoom } from "../../lib/utils";
 
 export type MenuItem = { label: string; icon?: LucideIcon; shortcut?: string; danger?: boolean; disabled?: boolean; run: () => void } | "sep";
 type Open = (e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void }, items: MenuItem[]) => void;
@@ -9,15 +11,16 @@ const C = createContext<Open>(null!);
 
 export function MenuProvider({ children }: { children: ReactNode }) {
   const { lang } = useI18n();
-  const [st, setSt] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [st, setSt] = useState<{ x: number; y: number; items: MenuItem[]; host: HTMLElement } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(-1);
   const open: Open = useCallback((e, items) => {
     e.preventDefault?.();
     e.stopPropagation?.();
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+    const zoom = uiZoom();
     setActive(-1);
-    setSt({ x: e.clientX / zoom, y: e.clientY / zoom, items });
+    // everything outside an open dialog is inert, so the menu opens inside it
+    setSt({ x: e.clientX / zoom, y: e.clientY / zoom, items, host: topDialog() ?? document.body });
   }, []);
   // the browser menu never appears; text fields get a custom edit menu
   useEffect(() => {
@@ -44,7 +47,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const m = ref.current;
     if (!st || !m) return;
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom || "1") || 1;
+    const zoom = uiZoom();
     const W = window.innerWidth / zoom, H = window.innerHeight / zoom;
     const rtl = document.documentElement.dir === "rtl";
     let x = rtl ? st.x - m.offsetWidth : st.x;
@@ -70,7 +73,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   const enabled = st ? st.items.map((x, i) => (x !== "sep" && !x.disabled ? i : -1)).filter((i) => i >= 0) : [];
   const key = (e: React.KeyboardEvent) => {
     if (!st) return;
-    if (e.key === "Escape") { e.stopPropagation(); setSt(null); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSt(null); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const pos = enabled.indexOf(active);
@@ -82,11 +85,11 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   return (
     <C.Provider value={open}>
       {children}
-      {st && (
+      {st && createPortal(
         <div ref={ref} role="menu" tabIndex={-1} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
           className="u-menu fixed z-[9500] min-w-[200px] rounded-lg border border-border bg-surface p-1 shadow-2xl outline-none">
           {st.items.map((it, i) => it === "sep" ? <div key={i} className="my-1 h-px bg-border" /> : (
-            <button key={i} role="menuitem" disabled={it.disabled} onMouseEnter={() => setActive(i)}
+            <button key={i} type="button" role="menuitem" disabled={it.disabled} onMouseEnter={() => setActive(i)}
               onClick={() => { setSt(null); it.run(); }}
               className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-[13px] disabled:opacity-40 [&_svg]:size-4",
                 active === i && "bg-surface-2", it.danger ? "text-danger" : "text-fg")}>
@@ -95,8 +98,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
               {it.shortcut && <span dir="ltr" className="text-[11px] text-muted">{it.shortcut}</span>}
             </button>
           ))}
-        </div>
-      )}
+        </div>, st.host)}
     </C.Provider>
   );
 }

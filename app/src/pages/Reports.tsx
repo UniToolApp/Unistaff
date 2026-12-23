@@ -1,6 +1,7 @@
 import { ChartColumn, FileSpreadsheet, FileText, Play } from "lucide-react";
 import { Analytics } from "./Analytics";
 import { useEffect, useMemo, useState } from "react";
+import { useSuggestions } from "../components/records/fields";
 import { Button } from "../components/ui/button";
 import { Card, PageHeader } from "../components/ui/card";
 import { Field, Segmented } from "../components/ui/controls";
@@ -23,6 +24,7 @@ export default function Reports({ route }: { route: string[] }) {
   const { t, tr, tf, to, lang } = useI18n();
   const { schema } = useSession();
   const toast = useToast();
+  const lists = useSuggestions();
   const job = useJob();
   const { data: list } = useAsync<any[]>(() => call("reports.list"), []);
   const name = route[1] ?? null;
@@ -58,13 +60,15 @@ export default function Reports({ route }: { route: string[] }) {
     else if (p === "year") { const y = new Date().getFullYear(); el = <Select value={params[p]} onChange={set} options={[y + 1, y, y - 1, y - 2, y - 3].map((n) => ({ value: String(n), label: String(n) }))} />; }
     else if (p === "kind") el = <Select value={params[p]} onChange={set} clearable placeholder={t("c.all")} options={kindOptions.map((o: string) => ({ value: o, label: to(o) }))} />;
     else if (optionsOf(p)) el = <Select value={params[p]} onChange={set} clearable placeholder={t("c.all")} options={optionsOf(p)!.map((o) => ({ value: o, label: to(o) }))} />;
+    else if (p === "department") el = <Select value={params[p]} onChange={set} clearable search placeholder={t("c.all")} options={(lists.department ?? []).map((o) => ({ value: o, label: o }))} />;
     else el = <input className="h-9 rounded-md border border-border bg-surface px-3 text-[13px]" value={params[p] ?? ""} onChange={(e) => set(e.target.value)} />;
     return <Field key={p} label={label} className="w-48">{el}</Field>;
   };
   const optionsOf = (p: string): string[] | undefined => FIXED_OPTIONS[p]
-    ?? (p === "leave_type" ? schema.leaves : schema.employees)?.fields.find((f) => f.key === p)?.options ?? undefined;
+    ?? (name === "leaves" ? schema.leaves : schema.employees)?.fields.find((f) => f.key === p)?.options ?? undefined;
   const cellVal = (c: string, v: any) => {
     if (v === null || v === undefined || v === "") return "";
+    if (c === "year" || c === "emp_no") return <span className="tabular">{String(v)}</span>;
     if (MONEY.has(c) || typeof v === "number") return <span className="tabular" dir="ltr">{fmtNum(v)}</span>;
     if (c === "section" || c === "item" || (c === "value" && typeof v === "string")) return tr(v);
     if (/date$|^date_|^date$/.test(c) && typeof v === "string" && /^\d{4}-\d\d-\d\d/.test(v)) return fmtDate(v, lang);
@@ -108,7 +112,7 @@ export default function Reports({ route }: { route: string[] }) {
                     <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: res.rows.length })}</span>
                   </div>
                   {!res.rows.length ? <EmptyState small title={t("c.noResults")} /> : (
-                    <div className="max-h-[calc(100vh-330px)] overflow-auto">
+                    <div className="max-h-[max(320px,calc(100*var(--vh)-330px-var(--dock-h)))] overflow-auto">
                       <table className="w-full text-[13px]">
                         <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-muted"><tr>
                           <th className="w-10 px-3 py-2 text-start font-semibold">#</th>

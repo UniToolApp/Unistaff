@@ -21,9 +21,9 @@ export default function Tasks({ route }: { route: string[] }) {
     <>
       <PageHeader title={t("tsk.title")} subtitle={t("tsk.sub")}
         actions={<Segmented value={show} onChange={setShow} options={[{ value: "open", label: to("open") }, { value: "overdue", label: t("tsk.overdue") }, { value: "all", label: t("c.all") }]} />} />
-      <KindView kind="tasks" openId={idFrom(route)} reloadKey={`${show}${key}`}
+      <KindView kind="tasks" openId={idFrom(route)} reloadKey={key} state={show === "overdue" ? "overdue" : ""}
         fixed={show === "open" ? { status: ["open", "in_progress"] } : undefined}
-        rowClass={(r) => (show === "overdue" && !r.overdue ? "hidden" : r.overdue ? "[&_td:first-child]:shadow-[inset_3px_0_0_var(--danger)]" : undefined)}
+        rowClass={(r) => (r.overdue ? "[&_td:first-child]:shadow-[inset_3px_0_0_var(--danger)]" : undefined)}
         extraCols={[{ key: "overdue", label: t("tsk.overdue"), sortable: false, render: (r: any) => r.overdue ? <Badge tone="danger" dot>{fmtDate(r.due_date, lang)}</Badge> : null }]}
         extraMenu={(r) => can("hr", "write") && r.status !== "done" ? [{ label: to("done"), icon: CircleCheck, run: async () => {
           try { const full = await api.get("tasks", r.id); await api.save("tasks", { ...full, status: "done" }); setKey((k) => k + 1); toast.success(t("c.saved")); } catch (e) { toast.error(errorText(t, e)); }

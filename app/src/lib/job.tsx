@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useToast } from "../components/ui/toast";
 import { api, call, EngineError, type Job } from "./engine";
+import { useTopLayer } from "./toplayer";
 import { downloadData, openPath, saveTarget } from "./files";
 import { errorText, useI18n, type Key } from "./i18n";
 
@@ -19,10 +20,8 @@ export function JobProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<Job | null>(null);
   const toast = useToast();
   const { t } = useI18n();
-  const busy = useRef(false);
   const run = useCallback(async <T,>(start: Promise<Job>): Promise<T> => {
     let job = await start;
-    busy.current = true;
     setCurrent(job);
     try {
       while (job.status === "running") {
@@ -31,7 +30,6 @@ export function JobProvider({ children }: { children: ReactNode }) {
         setCurrent(job);
       }
     } finally {
-      busy.current = false;
       setTimeout(() => setCurrent((c) => (c?.id === job.id ? null : c)), 450);
     }
     if (job.status !== "done") throw new EngineError(job.error?.code ?? "internal", job.error?.message ?? "", job.error?.data);
@@ -59,13 +57,15 @@ export const useJob = () => useContext(C);
 
 function JobBar({ job }: { job: Job | null }) {
   const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(box, !!job, job?.id);
   if (!job) return null;
   const pct = job.total ? Math.min(100, Math.round((job.done / job.total) * 100)) : null;
   const elapsed = Date.now() / 1000 - job.started;
   const left = pct && pct > 3 && pct < 100 ? Math.max(1, Math.round((elapsed / pct) * (100 - pct))) : null;
   const label = (`job.${job.kind}` as Key);
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-14 z-[8500] flex justify-center">
+    <div ref={box} popover="manual" className="u-layer pointer-events-none fixed inset-x-0 top-16 z-[8500] w-auto justify-center [&:popover-open]:flex">
       <div className="u-rise pointer-events-auto flex min-w-[280px] items-center gap-3 rounded-full border border-border bg-surface py-1.5 pe-1.5 ps-4 shadow-xl">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3 text-[12.5px]">

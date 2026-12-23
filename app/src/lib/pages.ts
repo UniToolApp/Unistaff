@@ -34,10 +34,10 @@ export const pageDef = (id: string) => PAGES.find((p) => p.id === id);
 export const recordHref = (kind: string, id: number, employeeId?: number | null) =>
   kind === "personal_docs" && employeeId ? `#/employees/${employeeId}` : `#/${KIND_PAGE[kind] ?? kind}/${id}`;
 
-/** Which page shows a record of a kind. */
+/** Which page (and tab) shows a record of a kind; the record's id follows it in the address. */
 export const KIND_PAGE: Record<string, string> = {
   employees: "employees", documents: "documents", assignments: "assignments", leaves: "leaves", attendance: "attendance",
-  recognition: "recognition", promotions: "career", transfers: "career", training: "training", evaluations: "files",
-  contracts: "files", retirements: "files", assets: "advances", advances: "advances", advance_payments: "advances",
-  tasks: "tasks", payroll_items: "payroll",
+  recognition: "recognition", promotions: "career/history", transfers: "career/transfers", training: "training", evaluations: "files/evaluations",
+  contracts: "files/contracts", retirements: "files/retirements", assets: "advances/assets", advances: "advances", advance_payments: "advances/payments",
+  tasks: "tasks", payroll_items: "payroll/items",
 };

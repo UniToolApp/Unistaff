@@ -1,4 +1,4 @@
-import { Calculator, FileSpreadsheet, FileText, IdCard, ListTree, Lock, LockOpen, Moon, Pencil, Sun, Trash } from "lucide-react";
+import { Calculator, CircleAlert, FileSpreadsheet, FileText, IdCard, ListTree, Lock, LockOpen, Moon, Pencil, Sun, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmployeeLink } from "../components/records/fields";
 import { KindView } from "../components/records/KindView";
@@ -20,7 +20,7 @@ import { useJob } from "../lib/job";
 import { navigate } from "../lib/router";
 import { useSession } from "../lib/session";
 import { useAsync } from "../lib/useAsync";
-import { cn, debounce, fmtDateTime, fmtMonth, fmtNum, shiftMonth, thisMonth } from "../lib/utils";
+import { cn, debounce, fmtDateTime, fmtMonth, fmtNum, logVal, shiftMonth, thisMonth } from "../lib/utils";
 
 const money = (v: unknown, strong = false) => <span className={cn("tabular", strong && "font-semibold")} dir="ltr">{fmtNum(v)}</span>;
 
@@ -51,7 +51,7 @@ function Sheet() {
   const [q, setQ] = useState("");
   const [qLive, setQLive] = useState("");
   const setQd = useMemo(() => debounce(setQ, 250), []);
-  const { data, loading, setData } = useAsync<any>(() => call("payroll.get", { month, shift, q }), [month, shift, q]);
+  const { data, loading, error, reload } = useAsync<any>(() => call("payroll.get", { month, shift, q }), [month, shift, q]);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<any>(null);
   const [editEmp, setEditEmp] = useState<number | null>(null);
@@ -61,8 +61,9 @@ function Sheet() {
   const writable = can("finance", "write");
   const act = async (method: string, msg?: string) => {
     setBusy(method);
-    try { setData(await call(method, { month })); if (msg) toast.success(msg); }
-    catch (e) { toast.error(errorText(t, e)); } finally { setBusy(null); }
+    // read the sheet again afterwards: the shift and the search stay applied
+    try { await call(method, { month }); if (msg) toast.success(msg); }
+    catch (e) { toast.error(errorText(t, e)); } finally { await reload(); setBusy(null); }
   };
   const tot = data?.totals;
   const cols: Col<any>[] = [
@@ -84,27 +85,31 @@ function Sheet() {
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <MonthPicker value={month} onChange={(v) => setMonth(v ?? thisMonth())} />
         {run && <Badge tone={approved ? "success" : "warning"} dot>{approved ? t("pay.approved") : t("pay.draft")}</Badge>}
-        {run && <span className="text-[12px] text-muted">{fmtDateTime(approved ? run.approved_at : run.created_at, lang)}{approved && run.approved_by ? ` · ${run.approved_by}` : ""}</span>}
+        {run && <span className="text-[12px] text-muted">{fmtDateTime(approved ? run.approved_at : run.created_at, lang)}</span>}
         <div className="ms-auto flex flex-wrap gap-2">
           {run && <><Button onClick={() => void exp("xlsx")}><FileSpreadsheet />{t("a.exportExcel")}</Button><Button onClick={() => void exp("pdf")}><FileText />{t("a.exportPdf")}</Button></>}
           {writable && run && !approved && <Button variant="ghost" aria-label={t("a.delete")} title={t("a.delete")} onClick={async () => {
-            if (await confirm({ title: t("a.delete"), text: fmtMonth(month, lang), danger: true, confirm: t("a.delete") })) { try { await call("payroll.delete", { month }); setData({ month, run: null, lines: [], totals: null }); } catch (e) { toast.error(errorText(t, e)); } }
+            if (await confirm({ title: t("a.delete"), text: fmtMonth(month, lang), danger: true, confirm: t("a.delete") })) { try { await call("payroll.delete", { month }); await reload(); } catch (e) { toast.error(errorText(t, e)); } }
           }}><Trash /></Button>}
-          {writable && !approved && <Button variant={run ? "secondary" : "primary"} loading={busy === "payroll.generate"} onClick={() => void act("payroll.generate", t("pay.generated", { m: fmtMonth(month, lang) }))}><Calculator />{run ? t("pay.regenerate") : t("pay.generate")}</Button>}
-          {writable && run && !approved && <Button variant="primary" loading={busy === "payroll.approve"} onClick={async () => {
+          {writable && !approved && <Button variant={run && !data.changed ? "secondary" : "primary"} loading={busy === "payroll.generate"} onClick={() => void act("payroll.generate", t("pay.generated", { m: fmtMonth(month, lang) }))}><Calculator />{run ? t("pay.regenerate") : t("pay.generate")}</Button>}
+          {writable && run && !approved && <Button variant="primary" disabled={data.changed > 0} loading={busy === "payroll.approve"} onClick={async () => {
             if (await confirm({ title: t("pay.approve"), text: t("pay.approveConfirm"), confirm: t("pay.approve") })) void act("payroll.approve", t("pay.approved"));
           }}><Lock />{t("pay.approve")}</Button>}
           {can("admin", "write") && approved && <Button loading={busy === "payroll.reopen"} onClick={() => void act("payroll.reopen")}><LockOpen />{t("pay.reopen")}</Button>}
         </div>
       </div>
-      {loading && !data ? <SkeletonRows /> : !run ? (
+      {loading && !data ? <SkeletonRows /> : error && !data ? <EmptyState title={errorText(t, error)} action={<Button onClick={() => void reload()}>{t("a.retry")}</Button>} /> : !run ? (
         <EmptyState title={t("pay.noRun")} text={t("pay.noRunText")} action={writable && <Button variant="primary" loading={!!busy} onClick={() => void act("payroll.generate", t("pay.generated", { m: fmtMonth(month, lang) }))}><Calculator />{t("pay.generate")}</Button>} />
       ) : (
         <>
+          {data.changed > 0 && (
+            <div role="status" className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-[13px] text-warning">
+              <CircleAlert className="size-4 shrink-0" /><span>{t("pay.changed", { n: data.changed })}</span></div>
+          )}
           <div className="u-stagger mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label={tf("net")} value={<span dir="ltr"><CountUp value={tot.net} /></span>} tone="accent" hint={`${t("pay.employees")}: ${tot.employees} · ${t("pay.lines")}: ${tot.lines}`} />
-            <Stat label={t("pay.morning")} icon={<Sun />} value={<span dir="ltr">{fmtNum(byShift.morning?.net ?? 0)}</span>} hint={`${byShift.morning?.n ?? 0}`} />
-            <Stat label={t("pay.evening")} icon={<Moon />} tone="warning" value={<span dir="ltr">{fmtNum(byShift.evening?.net ?? 0)}</span>} hint={`${byShift.evening?.n ?? 0}`} />
+            <Stat label={tf("net")} value={<CountUp value={tot.net} />} tone="accent" hint={`${t("pay.employees")}: ${tot.employees} · ${t("pay.lines")}: ${tot.lines}`} />
+            <Stat label={t("pay.morning")} icon={<Sun />} value={fmtNum(byShift.morning?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.morning?.n ?? 0}`} />
+            <Stat label={t("pay.evening")} icon={<Moon />} tone="warning" value={fmtNum(byShift.evening?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.evening?.n ?? 0}`} />
             <Stat label={tf("deductions")} tone="danger" value={<span dir="ltr">{fmtNum(tot.deductions)}</span>} hint={`${tf("gross")}: ${fmtNum(tot.gross)}`} />
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -113,7 +118,7 @@ function Sheet() {
             <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data.lines.length })}</span>
           </div>
           <Card className="overflow-hidden">
-            <DataTable cols={cols} rows={data.lines} maxHeight="calc(100vh - 360px)"
+            <DataTable cols={cols} rows={data.lines} empty={<EmptyState small title={t("c.noResults")} />} maxHeight="max(320px, calc(100 * var(--vh) - 360px - var(--dock-h)))"
               onOpen={(r) => (writable ? setEditEmp(r.employee_id) : setOpen(r))}
               onMenu={(r, e) => { e.preventDefault(); openMenu(e, [
                 ...(writable ? [{ label: t("sal.edit"), icon: Pencil, shortcut: "Enter", run: () => setEditEmp(r.employee_id) }] : []),
@@ -126,7 +131,7 @@ function Sheet() {
       <Breakdown line={open} month={month} onClose={() => setOpen(null)} />
       <SalaryEditor employeeId={editEmp} month={month} onClose={() => setEditEmp(null)} onSaved={async () => {
         setEditEmp(null);
-        if (run && !approved) { try { setData(await call("payroll.generate", { month })); toast.info(t("sal.recalculated")); } catch (e) { toast.error(errorText(t, e)); } }
+        if (run && !approved) { try { await call("payroll.generate", { month }); toast.info(t("sal.recalculated")); } catch (e) { toast.error(errorText(t, e)); } await reload(); }
         else if (approved) toast.info(t("sal.approvedNote"));
       }} />
     </>
@@ -196,7 +201,7 @@ function Compare() {
 }
 
 function Log() {
-  const { t, tf, lang } = useI18n();
+  const { t, tf, to, lang } = useI18n();
   const { data, loading } = useAsync<any[]>(() => call("payroll.log", {}), []);
   if (loading && !data) return <SkeletonRows />;
   if (!data?.length) return <EmptyState title={t("c.nothing")} />;
@@ -209,8 +214,7 @@ function Log() {
             <span className="w-36 shrink-0 text-[12px] text-muted">{fmtDateTime(r.ts, lang)}</span>
             <span className="w-56 shrink-0">{r.employee_name ? <EmployeeLink id={r.employee_id} name={r.employee_name} /> : "—"}</span>
             <span className="flex-1">{tf(r.field)}</span>
-            <span className="tabular text-muted" dir="ltr">{r.old_value ?? "—"} → <b className="text-fg">{r.new_value ?? "—"}</b></span>
-            {r.username && <span className="text-[12px] text-muted">{r.username}</span>}
+            <span className="tabular text-muted" dir="ltr">{logVal(r.field, r.old_value, to)} → <b className="text-fg">{logVal(r.field, r.new_value, to)}</b></span>
           </li>
         ))}
       </ul>

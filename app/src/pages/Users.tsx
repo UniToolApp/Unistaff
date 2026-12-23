@@ -9,11 +9,11 @@ import { EmptyState, SkeletonRows } from "../components/ui/misc";
 import { Select } from "../components/ui/select";
 import { DataTable, type Col } from "../components/ui/table";
 import { call } from "../lib/engine";
-import { useI18n, type Key } from "../lib/i18n";
+import { logSummary, useI18n, type Key } from "../lib/i18n";
 import { useAsync } from "../lib/useAsync";
-import { debounce, fmtDateTime } from "../lib/utils";
+import { debounce, fmtDateTime, fmtNum } from "../lib/utils";
 
-const ACTIONS = ["create", "update", "delete", "restore", "purge", "export", "import", "backup", "generate", "approve", "reopen", "attach", "detach", "reset", "demo"];
+const ACTIONS = ["create", "update", "delete", "restore", "purge", "export", "import", "backup", "generate", "approve", "reopen", "attach", "detach", "reset", "demo", "photo", "photo_remove", "pin_set", "pin_clear"];
 
 export default function Users() {
   const { t } = useI18n();
@@ -26,7 +26,8 @@ export default function Users() {
 }
 
 function Audit() {
-  const { t, tk, tf, lang } = useI18n();
+  const i18n = useI18n();
+  const { t, tk, tf, to: opt, lang } = i18n;
   const [qLive, setQLive] = useState("");
   const [q, setQ] = useState("");
   const setQd = useMemo(() => debounce(setQ, 250), []);
@@ -40,11 +41,11 @@ function Audit() {
     { key: "ts", label: t("usr.when"), render: (r) => <span className="text-muted tabular">{fmtDateTime(r.ts, lang)}</span> },
     { key: "action", label: t("usr.action"), render: (r) => <Badge tone={r.action === "delete" || r.action === "purge" ? "danger" : r.action === "create" ? "success" : "neutral"}>{t(`act.${r.action}` as Key)}</Badge> },
     { key: "entity", label: t("usr.entity"), render: (r) => r.entity ? tk(r.entity) : "" },
-    { key: "summary", label: t("usr.summary"), render: (r) => <span className="block max-w-[420px] truncate">{r.summary}</span> },
+    { key: "summary", label: t("usr.summary"), render: (r) => <span className="block max-w-[420px] truncate"><bdi>{logSummary(i18n, r)}</bdi></span> },
     { key: "changes", label: "", sortable: false, render: (r) => r.before || r.after ? <Badge>{t("usr.changes")}</Badge> : null },
   ];
   const diff = (b: any, a: any) => {
-    const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])].filter((k) => !["updated_at", "created_at", "id"].includes(k));
+    const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])].filter((k) => !["updated_at", "created_at", "created_by", "deleted_at", "id"].includes(k));
     return keys.filter((k) => JSON.stringify(b?.[k]) !== JSON.stringify(a?.[k]) || !b || !a);
   };
   return (
@@ -65,15 +66,15 @@ function Audit() {
       <Dialog open={!!open} onClose={() => setOpen(null)} width={640} title={open ? `${t(`act.${open.action}` as Key)} · ${open.entity ? tk(open.entity) : ""}` : ""}>
         {open && (
           <>
-            <div className="mb-4 text-[13px] text-muted">{fmtDateTime(open.ts, lang)}{open.summary ? ` · ${open.summary}` : ""}</div>
+            <div className="mb-4 text-[13px] text-muted">{fmtDateTime(open.ts, lang)}{open.summary ? ` · ${logSummary(i18n, open)}` : ""}</div>
             {open.before || open.after ? (
               <table className="w-full text-[13px]">
                 <thead className="text-[12px] text-muted"><tr><th className="py-1.5 text-start font-semibold" /><th className="py-1.5 text-start font-semibold">{t("usr.before")}</th><th className="py-1.5 text-start font-semibold">{t("usr.after")}</th></tr></thead>
                 <tbody>{diff(open.before, open.after).map((k) => (
                   <tr key={k} className="border-t border-border align-top">
                     <td className="py-1.5 pe-3 text-muted">{tf(k)}</td>
-                    <td className="py-1.5 pe-3 text-danger line-through decoration-danger/40">{fmtVal(open.before?.[k])}</td>
-                    <td className="py-1.5 text-success">{fmtVal(open.after?.[k])}</td>
+                    <td className="py-1.5 pe-3 text-danger line-through decoration-danger/40">{fmtVal(k, open.before?.[k], opt)}</td>
+                    <td className="py-1.5 text-success">{fmtVal(k, open.after?.[k], opt)}</td>
                   </tr>))}</tbody>
               </table>
             ) : <div className="text-[13px] text-muted">{t("c.nothing")}</div>}
@@ -84,4 +85,5 @@ function Audit() {
   );
 }
 
-const fmtVal = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
+const fmtVal = (k: string, v: unknown, to: (v: unknown) => string) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? <code dir="ltr" className="block max-h-40 max-w-[260px] overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(v, null, 1)}</code>
+  : typeof v === "number" ? (/salary|amount|net|gross|value|installment/.test(k) ? fmtNum(v) : String(v)) : to(v));

@@ -42,11 +42,11 @@ export function Stat({ label, value, icon, tone = "neutral", onClick, hint, comp
     danger: "bg-danger-soft text-danger", success: "bg-success-soft text-success" };
   return (
     <Card className={cn("flex items-center", compact ? "gap-3 px-3.5 py-3" : "gap-4 p-4", onClick && "u-lift cursor-default hover:border-border-strong")} onClick={onClick}
-      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={(e) => onClick && e.key === "Enter" && onClick()}>
+      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={(e) => { if (onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}>
       {icon && <span className={cn("grid shrink-0 place-items-center rounded-lg", compact ? "size-9 [&_svg]:size-[18px]" : "size-11 [&_svg]:size-5", tones[tone])}>{icon}</span>}
       <div className="min-w-0">
-        <div className="truncate text-[12.5px] text-muted">{label}</div>
-        <div className={cn("tabular font-bold leading-tight", compact ? "text-[22px]" : "text-[28px]")} dir="ltr" style={{ textAlign: "start" }}>{value}</div>
+        <div className={cn("text-[12.5px] text-muted", compact ? "line-clamp-2 leading-snug" : "truncate")}>{label}</div>
+        <div className={cn("tabular font-bold leading-tight", compact ? "text-[22px]" : "text-[28px]")}><bdi>{value}</bdi></div>
         {hint && <div className="text-[11.5px] text-muted">{hint}</div>}
       </div>
     </Card>

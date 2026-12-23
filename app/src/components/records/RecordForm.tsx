@@ -1,11 +1,12 @@
 import { FileImage, FileText, Paperclip, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, call } from "../../lib/engine";
 import { addFiles, openAttachment, pickFiles, type Picked } from "../../lib/files";
 import { useDropTarget } from "../../lib/drop";
 import { errorText, useI18n, type Key } from "../../lib/i18n";
 import { useSession, type FieldDef, type KindDef } from "../../lib/session";
-import { cn, fmtBytes } from "../../lib/utils";
+import { recordHref } from "../../lib/pages";
+import { cn, daysBetween, fmtBytes, fmtDate, validDate } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Field, Switch } from "../ui/controls";
 import { useConfirm } from "../ui/dialog";
@@ -28,8 +29,11 @@ const EMP_SECTIONS: { title: Key; keys: string[] }[] = [
   { title: "emp.sec.dates", keys: ["last_bonus_date", "last_promotion_date", "contract_end", "retirement_date", "notes"] },
 ];
 
-export function visible(f: FieldDef, rec: any) {
+export function visible(f: FieldDef, rec: any, kind?: KindDef): boolean {
   if (!f.showIf) return true;
+  // a field that depends on a hidden field is hidden too (the evening salary, once the degree has no evening shift)
+  const parent = kind?.fields.find((x) => x.key === f.showIf!.field);
+  if (parent && !visible(parent, rec, kind)) return false;
   const v = rec[f.showIf.field];
   const s = typeof v === "boolean" ? (v ? "1" : "0") : v === null || v === undefined ? "" : String(v);
   return f.showIf.values.includes(s) || (s === "" && f.showIf.values.includes("0"));
@@ -41,10 +45,13 @@ function defaults(kind: KindDef, extra: any) {
   return { ...r, ...extra };
 }
 
+/** Fields the engine works out itself. */
+const COMPUTED: Record<string, string[]> = { leaves: ["days"], advance_payments: ["advance_id", "employee_id"] };
+
 export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
   kind: KindDef; open: boolean; initial: any | null; onClose: () => void; onSaved: (r: any) => void; title?: ReactNode;
 }) {
-  const { t, tf, tk } = useI18n();
+  const { t, tf, tk, to, lang } = useI18n();
   const { can } = useSession();
   const toast = useToast();
   const confirm = useConfirm();
@@ -57,33 +64,51 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
   const [papers, setPapers] = useState<PaperDraft[]>([]);
   const editing = !!initial?.id;
   const writable = can(kind.group, "write");
+  const start = useRef("");
+  const formEl = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!open) return;
-    setRec(initial?.id ? { ...initial } : defaults(kind, initial ?? {}));
+    const first = initial?.id ? { ...initial } : defaults(kind, initial ?? {});
+    start.current = JSON.stringify(first);
+    setRec(first);
     setErrors({});
     setQueued([]);
     setPapers([]);
     setApply(kind.name !== "transfers");
-  }, [open, initial, kind]);
+  // only when the window opens (or shows another record): the page behind may draw again while the user types,
+  // and that must not put the first values back
+  }, [open, initial?.id, kind.name]); // eslint-disable-line
   const set = (k: string, v: any) => { setRec((r: any) => ({ ...r, [k]: v })); setErrors((e) => { const n = { ...e }; delete n[k]; return n; }); };
   useDropTarget(open && writable ? (files) => setQueued((q) => [...q, ...files]) : null);
+
+  const dirty = queued.length > 0 || papers.length > 0 || JSON.stringify(rec) !== start.current;
+  const close = async () => {
+    if (busy) return;
+    if (dirty && writable && !(await confirm({ title: t("c.discardTitle"), text: t("c.discardText"), confirm: t("c.discard"), cancel: t("c.keepEditing"), danger: true }))) return;
+    onClose();
+  };
 
   const save = useCallback(async (force = false) => {
     const unnamed = papers.findIndex((d) => !d.name.trim() && d.files.length);
     if (unnamed >= 0) { toast.error(t("pap.needName")); return; }
     setBusy(true);
+    setErrors({});
     try {
       const payload: any = {};
-      for (const f of kind.fields) if (visible(f, rec)) payload[f.key] = rec[f.key] ?? null;
+      for (const f of kind.fields) if (visible(f, rec, kind)) payload[f.key] = rec[f.key] ?? null;
       if (rec.id) payload.id = rec.id;
       const saved: any = await api.save(kind.name, payload, force, apply);
-      if (queued.length) { await addFiles(kind.name, saved.id, queued); }
+      // from here on the record exists: if a file fails, saving again must continue it, not add a second one
+      setRec((r: any) => ({ ...r, id: saved.id }));
+      if (queued.length) { await addFiles(kind.name, saved.id, queued); setQueued([]); }
       for (const d of papers.filter((x) => x.name.trim())) {
         const doc: any = await api.save("personal_docs", { employee_id: saved.id, paper_type: d.name.trim() });
         if (d.files.length) await addFiles("personal_docs", doc.id, d.files);
+        setPapers((l) => l.filter((x) => x.key !== d.key));
       }
       if (kind.name === "employees" || kind.name === "personal_docs") resetSuggestions();
       for (const w of saved.warnings ?? []) if (w.code === "over_balance") toast.info(t("lv.overBalance", { r: w.remaining, d: w.days - w.remaining }));
+        else if (w.code === "older_promotion") toast.info(t("car.olderNote", { d: fmtDate(w.date, lang) }));
       toast.success(t("c.saved"));
       onSaved(saved);
     } catch (e: any) {
@@ -94,34 +119,42 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
         if (await confirm({ title: t(e.code === "over_balance" ? "err.over_balance" : "err.duplicate"), text, confirm: t("a.saveAnyway") })) return save(true);
         return;
       }
-      if (field) setErrors({ [field]: e.code === "overlap" ? t("lv.overlap") : errorText(t, e) });
-      else toast.error(errorText(t, e));
+      const text = e?.code === "overlap" ? t("lv.overlap") : errorText(t, e);
+      const shown = field && kind.fields.some((f) => f.key === field && visible(f, rec, kind)) && !COMPUTED[kind.name]?.includes(field);
+      if (shown) {
+        setErrors({ [field]: text });
+        toast.error(`${tf(field)}: ${text}`);
+        requestAnimationFrame(() => formEl.current?.querySelector("[data-invalid]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      } else toast.error(text);
     } finally {
       setBusy(false);
     }
-  }, [kind, rec, apply, queued, papers, toast, t, confirm, onSaved]);
+  }, [kind, rec, apply, queued, papers, toast, t, tf, lang, confirm, onSaved]);
 
-  const fieldEl = (f: FieldDef) => visible(f, rec) && (
+  const leaveDays = kind.name === "leaves" && validDate(rec.start_date ?? "") && validDate(rec.end_date ?? "") ? daysBetween(rec.start_date, rec.end_date) + 1 : 0;
+  const fieldEl = (f: FieldDef) => visible(f, rec, kind) && (
     <Field key={f.key} label={tf(f.key)} required={f.required} error={errors[f.key]}
       hint={f.key === "nominal_salary" ? t("emp.salaryHint") : f.key === "evening_salary" ? t("emp.eveningHint") : f.key === "shift" ? t("emp.shiftHint")
         : kind.name === "attendance" && f.key === "approved" ? t("att.approvedHint")
         : kind.name === "advances" && f.key === "months" ? t("adv.monthsHint") : kind.name === "advances" && f.key === "installment" ? t("adv.installmentHint")
         : kind.name === "advances" && f.key === "fine_type" ? t("adv.fineHint") : kind.name === "employees" && f.key === "grade" ? t("emp.gradeHint")
-        : kind.name === "leaves" && f.key === "hours" ? t("lv.hourlyHint") : undefined}
+        : kind.name === "leaves" && f.key === "hours" ? t("lv.hourlyHint")
+        : f.key === "end_date" && leaveDays > 0 && rec.leave_type !== "hourly" ? t("lv.length", { n: leaveDays }) : undefined}
       className={cn(f.wide || f.type === "longtext" ? "sm:col-span-2" : "")}>
       <FieldInput f={f} value={rec[f.key]} invalid={!!errors[f.key]} onChange={(v) => set(f.key, v)} suggestions={suggestions} />
     </Field>
   );
 
-  const fields = kind.fields.filter((f) => f.key !== "advance_id");
+  const fields = kind.fields.filter((f) => !COMPUTED[kind.name]?.includes(f.key));
   return (
-    <Dialog open={open} onClose={onClose} width={kind.name === "employees" ? 820 : 640}
+    <Dialog open={open} onClose={() => void close()} width={kind.name === "employees" ? 820 : 640}
       title={title ?? (editing ? `${t("a.edit")} · ${tk(kind.name)}` : t(NEW_KEYS[kind.name] ?? "a.new"))}
       footer={<>
-        <Button onClick={onClose}>{t("a.cancel")}</Button>
+        <Button onClick={() => void close()}>{t(writable ? "a.cancel" : "a.close")}</Button>
         {writable && <Button variant="primary" loading={busy} onClick={() => save()}>{t("a.save")}</Button>}
       </>}>
-      <form onSubmit={(e) => { e.preventDefault(); void save(); }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void save(); }}>
+      <form ref={formEl} noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && writable) void save(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy && writable) { e.preventDefault(); void save(); } }}>
         <fieldset disabled={!writable} className="contents">
           {kind.name === "employees" ? (
             EMP_SECTIONS.map((s) => (
@@ -144,6 +177,18 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
       {kind.name === "employees" && writable && (
         <div className="mt-1"><PaperDrafts drafts={papers} setDrafts={setPapers} editing={editing} employeeName={rec.full_name ?? ""} /></div>
       )}
+      {kind.name === "documents" && initial?.linked?.length > 0 && (
+        <section className="mt-6">
+          <h4 className="mb-2 text-[13px] font-semibold">{t("c.linked")}</h4>
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {initial.linked.map((l: any) => (
+              <li key={l.kind + l.id}><a href={recordHref(l.kind, l.id, l.employee_id)} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-surface-2">
+                <span className="text-[12px] text-muted">{tk(l.kind)}</span><span className="min-w-0 flex-1 truncate">{to(l.title)}</span>
+                <span className="text-[12px] tabular text-muted">{fmtDate(l.date, lang)}</span></a></li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="mt-6">
         <Attachments entity={kind.name} entityId={rec.id ?? null} queued={queued} setQueued={setQueued} writable={writable} />
       </div>
@@ -156,6 +201,7 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
 }) {
   const { t } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const [files, setFiles] = useState<any[]>([]);
   const [scan, setScan] = useState(false);
   const load = useCallback(() => { if (entityId) call<any[]>("files.list", { entity, entity_id: entityId }).then(setFiles).catch(() => undefined); else setFiles([]); }, [entity, entityId]);
@@ -166,6 +212,7 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
     try { await addFiles(entity, entityId, picked); load(); toast.success(t("c.saved")); } catch (e) { toast.error(errorText(t, e)); }
   };
   const remove = async (id: number) => {
+    if (!(await confirm({ title: t("c.removeFile"), text: files.find((f) => f.id === id)?.file_name, danger: true, confirm: t("a.delete") }))) return;
     try { await call("files.remove", { id }); load(); } catch (e) { toast.error(errorText(t, e)); }
   };
   const all = [...files.map((f) => ({ ...f, saved: true })), ...(queued ?? []).map((q, i) => ({ id: -1 - i, file_name: q.name, size: 0, saved: false }))];
@@ -193,7 +240,7 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
                   {f.saved && <span className="text-[11px] text-muted" dir="ltr">{fmtBytes(f.size)}</span>}
                 </button>
                 {writable && (
-                  <button aria-label={t("a.remove")} title={t("a.remove")} className="text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                  <button aria-label={t("a.remove")} title={t("a.remove")} className="text-muted opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                     onClick={() => f.saved ? void remove(f.id) : setQueued?.((queued ?? []).filter((_, i) => -1 - i !== f.id))}><Trash className="size-4" /></button>
                 )}
               </div>

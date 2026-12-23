@@ -43,24 +43,29 @@ const D = {
   "a.saveAnyway": ["حفظ رغم ذلك", "Save anyway"], "a.copy": ["نسخ", "Copy"], "a.copied": ["تم النسخ", "Copied"],
   "a.exportExcel": ["تصدير Excel", "Export Excel"], "a.exportPdf": ["تصدير PDF", "Export PDF"], "a.select": ["تحديد", "Select"],
   "a.approve": ["موافقة", "Approve"], "a.reject": ["رفض", "Reject"], "a.signOut": ["تسجيل الخروج", "Sign out"],
-  "a.openFile": ["فتح الملف", "Open file"], "a.remove": ["إزالة", "Remove"], "a.rename": ["إعادة تسمية", "Rename"],
+  "a.openFile": ["فتح الملف", "Open file"], "a.remove": ["إزالة", "Remove"], "a.rename": ["إعادة تسمية", "Rename"], "a.retry": ["إعادة المحاولة", "Try again"],
   "a.selectAll": ["تحديد الكل", "Select all"], "a.deselect": ["إلغاء التحديد", "Deselect"], "a.viewFile": ["الملف الوظيفي", "Employee file"],
 
   "c.yes": ["نعم", "Yes"], "c.no": ["لا", "No"], "c.all": ["الكل", "All"], "c.none": ["لا شيء", "None"], "c.loading": ["جارٍ التحميل…", "Loading…"],
-  "c.records": ["{n} سجل", "{n} records"], "c.selected": ["{n} محدد", "{n} selected"], "c.optional": ["اختياري", "optional"],
-  "c.required": ["مطلوب", "Required"], "c.other": ["قيمة أخرى…", "Other value…"], "c.today": ["اليوم", "Today"], "c.days": ["{n} يوم", "{n} days"],
+  "c.records": ["[[n:سجل واحد|سجلان|# سجلات|# سجلاً|# سجل]]", "[[n:# record|# records]]"], "c.selected": ["{n} محدد", "{n} selected"], "c.optional": ["اختياري", "optional"],
+  "c.required": ["مطلوب", "Required"], "c.other": ["قيمة أخرى…", "Other value…"], "c.today": ["اليوم", "Today"], "c.days": ["[[n:يوم واحد|يومان|# أيام|# يوماً|# يوم]]", "[[n:# day|# days]]"],
   "c.from": ["من", "From"], "c.to": ["إلى", "To"], "c.total": ["المجموع", "Total"], "c.noResults": ["لا توجد نتائج", "No results"],
-  "c.saved": ["تم الحفظ", "Saved"], "c.deleted": ["تم حذف {n}", "{n} deleted"], "c.restored": ["تمت الاستعادة", "Restored"],
+  "c.saved": ["تم الحفظ", "Saved"], "c.deleted": ["تم حذف [[n:سجل واحد|سجلان|# سجلات|# سجلاً|# سجل]]", "[[n:# record|# records]] deleted"], "c.redone": ["أُعيد الحذف", "Deleted again"], "c.restored": ["تمت الاستعادة", "Restored"],
   "c.employee": ["الموظف", "Employee"], "c.document": ["الكتاب", "Document"], "c.files": ["المرفقات", "Attachments"],
   "c.noFiles": ["لا توجد مرفقات", "No attachments"], "c.dropFiles": ["أفلت الملفات هنا لإرفاقها", "Drop files here to attach them"],
   "c.month": ["الشهر", "Month"], "c.year": ["السنة", "Year"], "c.status": ["الحالة", "Status"], "c.type": ["النوع", "Type"],
   "c.language": ["لغة الملف", "File language"], "c.arabic": ["العربية", "Arabic"], "c.english": ["الإنجليزية", "English"],
   "c.exporting": ["جارٍ التصدير…", "Exporting…"], "c.exported": ["تم التصدير", "Exported"], "c.showIn": ["عرض", "Show"],
-  "c.trash": ["المحذوفات", "Deleted"], "c.readOnly": ["عرض فقط", "Read only"], "c.since": ["منذ {d}", "since {d}"],
-  "c.linked": ["معاملات مرتبطة", "Linked transactions"], "c.timeline": ["كل المعاملات", "All transactions"],
-  "c.details": ["التفاصيل", "Details"], "c.techDetails": ["التفاصيل التقنية", "Technical details"], "c.nothing": ["—", "—"],
+  "c.trash": ["المحذوفات", "Deleted"], "c.trashBack": ["العودة إلى القائمة", "Back to the list"], "c.trashEmpty": ["لا توجد محذوفات", "Nothing deleted"],
+  "c.trashNote": ["أنت تشاهد السجلات المحذوفة؛ استعدها أو احذفها نهائياً من قائمة الزر الأيمن", "These records are deleted; right-click one to restore it or delete it for good"],
+  "c.purgeText": ["يُحذف نهائياً مع مرفقاته ولا يمكن التراجع", "Deleted for good with its attachments; this cannot be undone"],
+  "c.purgeEmployee": ["يُحذف نهائياً مع كل معاملاته ومستمسكاته ومرفقاته، ولا يمكن التراجع. كشوف الرواتب السابقة تبقى.", "Deleted for good with all their transactions, papers and attachments; this cannot be undone. Past payroll stays."],
+  "c.emptyList": ["لا توجد سجلات في «{k}» بعد", "Nothing in {k} yet"], "c.emptyListText": ["أضف أول سجل من الزر أدناه أو بـ Ctrl+N", "Add the first record with the button below or Ctrl+N"],
+  "c.discardTitle": ["إغلاق دون حفظ؟", "Close without saving?"], "c.discardText": ["لم تُحفظ التغييرات التي كتبتها وستفقدها عند الإغلاق.", "What you typed has not been saved and will be lost."], "c.discard": ["إغلاق دون حفظ", "Close without saving"], "c.keepEditing": ["متابعة التحرير", "Keep editing"],
+  "c.removeFile": ["حذف المرفق نهائياً؟", "Delete this attachment for good?"], "c.readOnly": ["عرض فقط", "Read only"],   "c.linked": ["معاملات مرتبطة", "Linked transactions"], "c.timeline": ["كل المعاملات", "All transactions"],
+  "c.details": ["التفاصيل", "Details"], "c.techDetails": ["التفاصيل التقنية", "Technical details"], "c.nothing": ["لا يوجد شيء هنا بعد", "Nothing here yet"],
   "c.page": ["الصفحة", "Page"], "c.sortAsc": ["تصاعدي", "Ascending"], "c.sortDesc": ["تنازلي", "Descending"],
-  "c.leftTime": ["متبقٍ {t}", "{t} left"], "c.minutes": ["{n} دقيقة", "{n} min"], "c.seconds": ["{n} ثانية", "{n} s"],
+  "c.leftTime": ["متبقٍ {t}", "{t} left"], "c.minutes": ["[[n:دقيقة واحدة|دقيقتان|# دقائق|# دقيقة|# دقيقة]]", "{n} min"], "c.seconds": ["[[n:ثانية|ثانيتان|# ثوانٍ|# ثانية|# ثانية]]", "{n} s"],
   "c.pinRecord": ["تثبيت آخر سجل", "Pin last record"], "c.unknownError": ["حدث خطأ غير متوقع", "Something went wrong"],
 
   "dash.title": ["لوحة التحكم", "Dashboard"],
@@ -111,11 +116,13 @@ const D = {
   "emp.import.ready": ["{ok} من {total} جاهزة للاستيراد", "{ok} of {total} ready to import"],
   "emp.import.dup": ["موجود مسبقاً", "Already exists"],
   "emp.import.skipDup": ["تخطي الموجودين مسبقاً", "Skip existing employees"],
-  "emp.import.done": ["تم استيراد {n} موظف", "{n} employees imported"],
+  "emp.import.done": ["تم استيراد [[n:موظف واحد|موظفين|# موظفين|# موظفاً|# موظف]]", "[[n:# employee|# employees]] imported"],
+  "emp.import.skipped": ["تُرك {n} موجود مسبقاً", "{n} already there"], "emp.import.failed": ["تعذّر استيراد {n}؛ الأسطر: {l}", "{n} could not be imported; lines: {l}"],
   "emp.import.choose": ["اختيار ملف", "Choose a file"],
   "emp.import.line": ["سطر {n}", "Line {n}"],
   "emp.file.service": ["مدة الخدمة", "Service"],
-  "emp.file.serviceVal": ["{y} سنة و{m} شهر و{d} يوم", "{y} y {m} m {d} d"],
+  "emp.file.serviceVal": ["[[y:سنة|سنتان|# سنوات|# سنة|# سنة]] و[[m:شهر|شهران|# أشهر|# شهراً|# شهر]] و[[d:يوم|يومان|# أيام|# يوماً|# يوم]]", "{y} y {m} m {d} d"],
+  "emp.file.deleted": ["هذا الموظف محذوف ولا يظهر في القوائم والرواتب", "This employee is deleted and left out of lists and payroll"],
   "emp.file.nextBonus": ["العلاوة القادمة", "Next bonus"],
   "emp.file.nextPromotion": ["الترفيع القادم", "Next promotion"],
   "emp.file.retirement": ["التقاعد", "Retirement"],
@@ -127,7 +134,7 @@ const D = {
   "emp.file.tabs.info": ["البيانات", "Details"],
   "emp.file.tabs.all": ["كل المعاملات", "All transactions"],
   "emp.file.tabs.finance": ["المالية", "Finance"],
-  "emp.file.thanksShort": ["(−{n} شهر بكتب الشكر)", "(−{n} mo. from thanks letters)"],
+  "emp.file.thanksShort": ["(أقرب بـ [[n:شهر|شهرين|# أشهر|# شهراً|# شهر]] بكتب الشكر)", "([[n:# month|# months]] earlier with thanks letters)"],
   "emp.file.history": ["سجل التغييرات المالية", "Salary change log"],
   "emp.file.payHistory": ["الرواتب السابقة", "Past payroll"],
   "emp.file.addTo": ["إضافة معاملة", "Add a transaction"],
@@ -144,10 +151,11 @@ const D = {
   "lv.title": ["الإجازات", "Leave"], "lv.sub": ["طلبات الإجازة والموافقة والمباشرة والأرصدة", "Requests, approval, return to work and balances"],
   "lv.new": ["إجازة جديدة", "New leave"], "lv.requests": ["الطلبات والسجل", "Requests & history"], "lv.balances": ["الأرصدة", "Balances"],
   "lv.resume": ["تسجيل المباشرة", "Record return"], "lv.resumed": ["تم تسجيل المباشرة", "Return recorded"],
-  "lv.overBalance": ["تتجاوز الرصيد المتبقي ({r} يوم) بـ {d} يوم", "Exceeds the remaining balance ({r} days) by {d} days"],
+  "lv.overBalance": ["تتجاوز الرصيد المتبقي ([[r:يوم واحد|يومان|# أيام|# يوماً|# يوم]]) بـ [[d:يوم واحد|يومين|# أيام|# يوماً|# يوم]]", "Exceeds the remaining balance ([[r:# day|# days]]) by [[d:# day|# days]]"],
+  "lv.length": ["مدة الإجازة: [[n:يوم واحد|يومان|# أيام|# يوماً|# يوم]]", "Length: [[n:# day|# days]]"],
   "lv.overlap": ["تتداخل مع إجازة أخرى لنفس الموظف", "Overlaps another leave of this employee"],
   "lv.entitled": ["المستحق", "Entitled"], "lv.used": ["المستخدم", "Used"], "lv.pending": ["المعلّق", "Pending"], "lv.remaining": ["المتبقي", "Remaining"],
-  "lv.carried": ["المدوّر", "Carried"], "lv.over": ["متجاوز", "Over"], "lv.days": ["{n} يوم", "{n} days"],
+  "lv.carried": ["المدوّر", "Carried"], "lv.over": ["متجاوز", "Over"], "lv.days": ["[[n:يوم واحد|يومان|# أيام|# يوماً|# يوم]]", "[[n:# day|# days]]"],
 
   "att.title": ["الغيابات والدوام", "Attendance"], "att.sub": ["الغياب والتأخير والانقطاع والمباشرة والانفكاك", "Absence, lateness, interruptions, start and release"],
   "att.new": ["تسجيل جديد", "New entry"], "att.approvedHint": ["المعتمد يُستقطع من الراتب", "Approved entries are deducted from salary"],
@@ -159,7 +167,8 @@ const D = {
   "car.due": ["الاستحقاقات القادمة", "Upcoming dues"], "car.history": ["سجل الترقيات والعلاوات", "Promotion history"], "car.transfers": ["النقل والتنسيب", "Transfers"],
   "car.newPromo": ["ترقية / علاوة", "Promotion / bonus"], "car.newTransfer": ["نقل / تنسيب", "Transfer / secondment"],
   "car.status.due": ["مستحق", "Due"], "car.status.soon": ["قريباً", "Soon"], "car.status.later": ["لاحقاً", "Later"],
-  "car.within": ["خلال {n} يوم", "Within {n} days"], "car.record": ["تسجيل", "Record"],
+  "car.within": ["خلال [[n:يوم واحد|يومان|# أيام|# يوماً|# يوم]]", "Within [[n:# day|# days]]"],
+  "car.olderNote": ["حُفظت في السجل فقط: لدى الموظف ترقية أو علاوة أحدث ({d})، فلم تتغير درجته وراتبه", "Kept as history only: the employee has a newer promotion or bonus ({d}), so grade and salary stay as they are"], "car.record": ["تسجيل", "Record"],
   "car.apply": ["تحديث درجة الموظف ومرحلته وراتبه", "Update the employee's grade, stage and salary"],
   "car.applyTransfer": ["تحديث حالة الموظف (منقول / منسّب)", "Update the employee's status (transferred / seconded)"],
 
@@ -173,6 +182,7 @@ const D = {
   "pay.sheet": ["كشف الشهر", "Monthly sheet"], "pay.items": ["المخصصات والاستقطاعات", "Allowances & deductions"], "pay.compare": ["مقارنة الأشهر", "Compare months"],
   "pay.log": ["سجل التغييرات المالية", "Salary change log"], "pay.generate": ["إعداد الكشف", "Prepare payroll"], "pay.regenerate": ["إعادة الحساب", "Recalculate"],
   "pay.approve": ["اعتماد الكشف", "Approve payroll"], "pay.reopen": ["إعادة فتح", "Reopen"], "pay.approved": ["معتمد", "Approved"], "pay.draft": ["مسودة", "Draft"],
+  "pay.changed": ["تغيّرت بيانات [[n:موظف واحد|موظفين|# موظفين|# موظفاً|# موظف]] بعد إعداد هذا الكشف (إجازة أو بند أو سلفة…). أعد الحساب قبل الاعتماد.", "Data of [[n:# employee|# employees]] changed after this payroll was prepared (leave, item, advance…). Recalculate before approving."],
   "pay.noRun": ["لم يُعدّ كشف هذا الشهر بعد", "This month's payroll isn't prepared yet"],
   "pay.noRunText": ["يحسب النظام الراتب الاسمي والمخصصات والاستقطاعات لكل موظف مستمر، مع سطر مسائي منفصل لحملة البكالوريوس.",
     "UniStaff calculates nominal salary, allowances and deductions for every active employee, with a separate evening line for bachelor's holders."],
@@ -201,7 +211,7 @@ const D = {
   "rep.run": ["عرض التقرير", "Show report"], "rep.pick": ["اختر تقريراً من القائمة", "Pick a report from the list"],
 
   "usr.title": ["المستخدمون وسجل العمليات", "Users and audit log"], "usr.sub": ["كل إضافة وتعديل وحذف تم في البرنامج، مع القيم قبل التعديل وبعده", "Every addition, change and deletion, with the values before and after"],
-  "usr.users": ["المستخدمون", "Users"], "usr.audit": ["سجل العمليات", "Audit log"], "usr.new": ["مستخدم جديد", "New user"],
+  "usr.users": ["المستخدمون", "Users"], "usr.audit": ["سجل العمليات", "Activity log"], "usr.new": ["مستخدم جديد", "New user"],
   "usr.username": ["اسم المستخدم", "Username"], "usr.fullName": ["الاسم", "Name"], "usr.role": ["الصلاحية", "Role"], "usr.password": ["كلمة المرور", "Password"],
   "usr.passwordKeep": ["اتركها فارغة للإبقاء على الحالية", "Leave empty to keep the current one"], "usr.active": ["فعّال", "Active"],
   "usr.lastLogin": ["آخر دخول", "Last sign-in"], "usr.role.admin": ["مدير النظام", "System administrator"],
@@ -214,7 +224,8 @@ const D = {
   "act.purge": ["حذف نهائي", "Purge"], "act.login": ["تسجيل دخول", "Sign in"], "act.logout": ["تسجيل خروج", "Sign out"], "act.export": ["تصدير", "Export"],
   "act.import": ["استيراد", "Import"], "act.backup": ["نسخة احتياطية", "Backup"], "act.attach": ["إرفاق", "Attach"], "act.detach": ["إزالة مرفق", "Detach"],
   "act.generate": ["إعداد كشف", "Generate"], "act.approve": ["اعتماد", "Approve"], "act.reopen": ["إعادة فتح", "Reopen"], "act.password": ["تغيير كلمة المرور", "Password"],
-  "act.reset": ["إعادة ضبط", "Reset"], "act.demo": ["مثال تجريبي", "Example data"],
+  "act.reset": ["إعادة ضبط", "Reset"], "act.demo": ["مثال تجريبي", "Example data"], "act.photo": ["تغيير الصورة", "Photo changed"], "act.photo_remove": ["إزالة الصورة", "Photo removed"],
+  "act.pin_set": ["ضبط الرقم السري", "PIN set"], "act.pin_clear": ["إلغاء الرقم السري", "PIN removed"],
 
   "auth.title": ["تسجيل الدخول", "Sign in"], "auth.sub": ["أدخل اسم المستخدم وكلمة المرور", "Enter your username and password"],
   "auth.setupTitle": ["إنشاء حساب مدير النظام", "Create the administrator account"],
@@ -267,7 +278,7 @@ const D = {
   "scan.dpi": ["الدقة (نقطة/إنش)", "Resolution (dpi)"], "scan.fileName": ["اسم الملف", "File name"], "scan.defaultName": ["مسح ضوئي", "Scan"],
   "scan.start": ["ابدأ المسح", "Scan"], "scan.more": ["مسح صفحة أخرى", "Scan another page"], "scan.scanning": ["جارٍ المسح…", "Scanning…"],
   "scan.emptyTitle": ["ضع الورقة على الماسح", "Place the page on the scanner"], "scan.emptyText": ["تظهر الصفحات هنا؛ يمكنك تدويرها وترتيبها بالسحب وحذفها قبل الحفظ", "Pages show here; rotate, drag to reorder or remove them before saving"],
-  "scan.pages": ["{n} صفحة · تُحفظ كملف PDF واحد", "{n} page(s) · saved as one PDF"], "scan.hint": ["إعدادات المسح تُحفظ للمرة القادمة", "Settings are remembered"],
+  "scan.pages": ["[[n:صفحة واحدة|صفحتان|# صفحات|# صفحة|# صفحة]] · تُحفظ كملف PDF واحد", "[[n:# page|# pages]] · saved as one PDF"], "scan.hint": ["إعدادات المسح تُحفظ للمرة القادمة", "Settings are remembered"],
   "scan.save": ["حفظ وإرفاق", "Save & attach"], "scan.usePhoto": ["استخدام الصورة", "Use photo"], "scan.page": ["صفحة {n}", "Page {n}"],
   "scan.preview": ["معاينة", "Preview"], "scan.rotate": ["تدوير", "Rotate"],
   "fp.button": ["استيراد البصمة", "Import fingerprint"], "fp.title": ["استيراد ملف جهاز البصمة", "Import from the fingerprint device"],
@@ -278,27 +289,27 @@ const D = {
   "fp.col.date": ["التاريخ", "Date"], "fp.col.in": ["الحضور", "Check-in"], "fp.col.out": ["الانصراف", "Check-out"],
   "fp.date": ["اليوم", "Day"], "fp.status": ["الحالة", "Status"],
   "fp.st.present": ["حاضر", "Present"], "fp.st.late": ["متأخر", "Late"], "fp.st.absent": ["غائب", "Absent"], "fp.st.leave": ["مُجاز", "On leave"],
-  "fp.rulesLine": ["بداية الدوام {s} · سماح {g} دقيقة · بعد {a} دقيقة يُحسب غياباً", "Start {s} · {g} min grace · absent after {a} min"],
+  "fp.rulesLine": ["بداية الدوام {s} · سماح [[g:دقيقة|دقيقتان|# دقائق|# دقيقة|# دقيقة]] · بعد [[a:دقيقة|دقيقتين|# دقائق|# دقيقة|# دقيقة]] يُحسب غياباً", "Start {s} · {g} min grace · absent after {a} min"],
   "fp.editRules": ["تعديل القواعد", "Edit rules"], "fp.recorded": ["مسجّل سابقاً", "Already recorded"],
   "fp.unmatched": ["أرقام غير مربوطة ({n})", "Unlinked IDs ({n})"], "fp.allMatched": ["كل الأرقام مربوطة بموظفين", "Every ID is linked to an employee"],
   "fp.unmatchedHint": ["اربط رقم البصمة بالموظف مرة واحدة ويُحفظ في ملفه", "Link each ID to an employee once; it is saved in their file"],
   "fp.link": ["ربط", "Link"], "fp.linked": ["تم الربط", "Linked"], "fp.approve": ["اعتماد السجلات مباشرة (تدخل في الرواتب)", "Approve now (counts in payroll)"],
-  "fp.other": ["ملف آخر", "Another file"], "fp.import": ["تسجيل {n} حالة تأخير وغياب", "Record {n} late/absent"], "fp.done": ["سُجّلت {n} حالة", "{n} recorded"],
+  "fp.other": ["ملف آخر", "Another file"], "fp.import": ["تسجيل [[n:حالة واحدة|حالتين|# حالات|# حالة|# حالة]] من التأخير والغياب", "Record {n} late/absent"], "fp.done": ["سُجّلت [[n:حالة واحدة|حالتان|# حالات|# حالة|# حالة]]", "{n} recorded"],
   "set.sec.attendance": ["الدوام والبصمة", "Attendance & fingerprint"], "set.r.morningStart": ["بداية الدوام الصباحي", "Morning start"],
   "set.r.eveningStart": ["بداية الدوام المسائي", "Evening start"], "set.r.graceMinutes": ["دقائق السماح للتأخير", "Grace minutes"],
   "set.r.absentAfterMinutes": ["يُحسب غياباً إذا تأخر أكثر من (دقيقة)", "Counts as absence after (minutes)"],
   "set.r.noPunchIsAbsent": ["عدم وجود بصمة في يوم دوام = غياب", "No punch on a work day = absence"], "set.r.weekend": ["أيام العطلة الأسبوعية", "Weekend days"],
-  "ntf.many": ["لديك {n} تنبيهات جديدة", "{n} new alerts"],
+  "ntf.many": ["لديك [[n:تنبيه جديد|تنبيهان جديدان|# تنبيهات جديدة|# تنبيهاً جديداً|# تنبيه جديد]]", "[[n:# new alert|# new alerts]]"],
   "ntf.assignmentEnding": ["ينتهي تكليف {name} ({role}) في {date}", "{name}'s assignment ({role}) ends {date}"],
   "ntf.contractEnding": ["ينتهي عقد {name} في {date}", "{name}'s contract ends {date}"],
   "ntf.paperExpiring": ["تنتهي {paper} لـ{name} في {date}", "{name}'s {paper} expires {date}"],
   "ntf.bonusDue": ["علاوة {name} مستحقة في {date}", "{name}'s yearly bonus is due {date}"],
   "ntf.promotionDue": ["ترفيع {name} مستحق في {date}", "{name}'s promotion is due {date}"],
   "ntf.taskDue": ["حان موعد المهمة: {title}", "Task due: {title}"],
-  "ntf.leavesPending": ["{n} طلب إجازة بانتظار الموافقة", "{n} leave request(s) waiting"],
+  "ntf.leavesPending": ["[[n:طلب إجازة واحد|طلبا إجازة|# طلبات إجازة|# طلب إجازة|# طلب إجازة]] بانتظار الموافقة", "[[n:# leave request|# leave requests]] waiting"],
   "ntf.payrollDue": ["لم يُعدّ كشف رواتب {month} بعد", "{month} payroll has not been prepared"],
   "ntf.payrollDraft": ["كشف رواتب {month} ما زال مسودة غير معتمدة", "{month} payroll is still a draft"],
-  "ntf.advancesDue": ["أقساط سلف {month}: {n} سلفة بمجموع {total} دينار", "{month} advance installments: {n}, total {total} IQD"],
+  "ntf.advancesDue": ["أقساط سلف {month}: [[n:سلفة واحدة|سلفتان|# سلف|# سلفة|# سلفة]] بمجموع {total} دينار", "{month} advance installments: {n}, total {total} IQD"],
   "set.notify": ["تنبيهات Windows", "Windows notifications"], "set.notifyHint": ["مواعيد التكليفات والعقود والعلاوات والرواتب والسلف", "Assignments, contracts, bonuses, payroll and advances"],
   "set.notifyTest": ["تجربة", "Test"], "set.notifyTestText": ["هكذا ستظهر التنبيهات", "This is how alerts look"],
   "set.r.payrollDay": ["التذكير بالرواتب من يوم (في الشهر)", "Payroll reminder from day"], "set.r.paperDays": ["التنبيه قبل انتهاء المستمسك (يوم)", "Alert before a paper expires (days)"],
@@ -306,16 +317,16 @@ const D = {
   "lock.title": ["القفل برقم سري", "PIN lock"], "lock.hint": ["اختياري: يطلب رقماً سرياً عند فتح البرنامج وبعد فترة عدم استخدام", "Optional: asks for a PIN when UniStaff opens and after a quiet spell"],
   "lock.state": ["الحالة", "Status"], "lock.on": ["مفعّل", "On"], "lock.off": ["غير مفعّل", "Off"], "lock.setup": ["تفعيل القفل", "Turn on"],
   "lock.change": ["تغيير الرقم", "Change PIN"], "lock.remove": ["إلغاء القفل", "Turn off"], "lock.idle": ["القفل التلقائي بعد عدم الاستخدام", "Lock after inactivity"],
-  "lock.minutes": ["{n} دقيقة", "{n} min"], "lock.never": ["أبداً", "Never"], "lock.current": ["الرقم الحالي", "Current PIN"],
+  "lock.minutes": ["[[n:دقيقة واحدة|دقيقتان|# دقائق|# دقيقة|# دقيقة]]", "{n} min"], "lock.never": ["أبداً", "Never"], "lock.current": ["الرقم الحالي", "Current PIN"],
   "lock.new": ["الرقم الجديد (4–8 أرقام)", "New PIN (4–8 digits)"], "lock.repeat": ["أعد كتابة الرقم", "Repeat PIN"],
   "lock.mismatch": ["الرقمان غير متطابقين", "The PINs do not match"], "lock.saved": ["تم حفظ الرقم السري", "PIN saved"], "lock.cleared": ["أُلغي القفل", "Lock turned off"],
   "lock.enter": ["أدخل الرقم السري", "Enter your PIN"], "lock.wrong": ["رقم غير صحيح", "Wrong PIN"],
-  "lock.wrongLeft": ["رقم غير صحيح · {n} محاولات متبقية", "Wrong PIN · {n} tries left"], "lock.wait": ["محاولات كثيرة، انتظر {n} ثانية", "Too many tries, wait {n} s"],
+  "lock.wrongLeft": ["رقم غير صحيح · بقيت [[n:محاولة واحدة|محاولتان|# محاولات|# محاولة|# محاولة]]", "Wrong PIN · [[n:# try|# tries]] left"], "lock.wait": ["محاولات كثيرة، انتظر [[n:ثانية|ثانيتين|# ثوانٍ|# ثانية|# ثانية]]", "Too many tries, wait {n} s"],
   "lock.open": ["فتح", "Unlock"], "lock.clear": ["مسح", "Clear"], "lock.back": ["حذف", "Delete"], "lock.now": ["قفل الآن", "Lock now"],
-  "an.title": ["لوحة التحليلات", "Analytics"], "an.payTotal": ["صافي الرواتب خلال السنة", "Net payroll this year"], "an.payMonths": ["{n} أشهر معدّة", "{n} months prepared"],
-  "an.leaveDays": ["أيام الإجازات", "Leave days"], "an.requests": ["{n} إجازة", "{n} leaves"], "an.absenceDays": ["أيام الغياب", "Absence days"],
-  "an.lateTimes": ["{n} مرة تأخير", "{n} late arrivals"], "an.lateLabel": ["مرات التأخير", "Late arrivals"], "an.thanks": ["كتب الشكر والتقدير", "Thanks letters"],
-  "an.penalties": ["{n} عقوبة وتنبيه", "{n} penalties"], "an.penaltiesLabel": ["عقوبات وتنبيهات", "Penalties"],
+  "an.title": ["لوحة التحليلات", "Analytics"], "an.payTotal": ["صافي الرواتب خلال السنة", "Net payroll this year"], "an.payMonths": ["كشوف معدّة: {n}", "[[n:# month|# months]] prepared"],
+  "an.leaveDays": ["أيام الإجازات", "Leave days"], "an.requests": ["عدد الإجازات: {n}", "[[n:# leave|# leaves]]"], "an.absenceDays": ["أيام الغياب", "Absence days"],
+  "an.lateTimes": ["مرات التأخير: {n}", "[[n:# late arrival|# late arrivals]]"], "an.lateLabel": ["مرات التأخير", "Late arrivals"], "an.thanks": ["كتب الشكر والتقدير", "Thanks letters"],
+  "an.penalties": ["العقوبات والتنبيهات: {n}", "[[n:# penalty|# penalties]]"], "an.penaltiesLabel": ["عقوبات وتنبيهات", "Penalties"],
   "an.payroll": ["صافي الرواتب شهرياً", "Net payroll by month"], "an.payrollSub": ["الدوام الصباحي والمسائي", "Morning and evening shifts"],
   "an.leaves": ["الإجازات شهرياً", "Leave by month"], "an.attendance": ["الغياب والتأخير شهرياً", "Absence and lateness by month"],
   "an.recognition": ["الشكر والعقوبات شهرياً", "Thanks and penalties by month"], "an.hires": ["التعيينات حسب السنة", "Hiring by year"], "an.hired": ["معيّنون", "Hired"],
@@ -325,7 +336,7 @@ const D = {
   "sal.hint": ["يُعاد حساب كشف الشهر تلقائياً إذا كان مسودة", "A draft month is recalculated automatically"],
   "sal.basic": ["الراتب الأساسي", "Basic salary"], "sal.items": ["مخصصات واستقطاعات خاصة بالموظف", "Employee allowances & deductions"],
   "sal.addItem": ["إضافة بند", "Add item"], "sal.noItems": ["لا توجد بنود خاصة", "No items"], "sal.preview": ["معاينة صافي الشهر", "This month's net"],
-  "sal.total": ["المجموع", "Total"], "sal.recalculated": ["أُعيد حساب كشف الشهر", "Month recalculated"],
+  "sal.total": ["المجموع", "Total"], "sal.needName": ["اكتب اسماً لكل بند له مبلغ أو نسبة", "Give each item with an amount or a percentage a name"], "sal.recalculated": ["أُعيد حساب كشف الشهر", "Month recalculated"],
   "sal.approvedNote": ["الكشف معتمد؛ ستظهر التعديلات بعد إعادة فتحه وإعادة الحساب", "This month is approved; reopen and recalculate to apply"],
   "set.ruleActive": ["تفعيل القاعدة", "Rule on"], "set.scaleHint": ["عند الإيقاف لا يُحسب الراتب الاسمي من السلّم، ويُدخل يدوياً", "When off, the nominal salary is entered by hand"],
   "set.customRules": ["قواعد إضافية", "Custom rules"], "set.customRulesHint": ["مخصصات أو استقطاعات تضيفها بنفسك، تُطبّق عند إعداد الرواتب", "Allowances or deductions you add; applied when payroll is generated"],
@@ -340,9 +351,8 @@ const D = {
   "set.r.maxStage": ["آخر مرحلة", "Last stage"], "set.r.retirementAge": ["سن التقاعد", "Retirement age"], "set.r.promotionYears": ["سنوات الترفيع حسب الدرجة", "Promotion years by grade"],
   "set.r.promotionDays": ["التنبيه قبل الاستحقاق (يوم)", "Alert before dues (days)"], "set.r.contractDays": ["التنبيه قبل انتهاء العقد (يوم)", "Alert before contract end (days)"],
   "set.r.assignmentDays": ["التنبيه قبل انتهاء التكليف (يوم)", "Alert before assignment end (days)"], "set.r.retirementDays": ["التنبيه قبل التقاعد (يوم)", "Alert before retirement (days)"],
-  "set.r.startMonth": ["بداية السنة الإدارية (شهر)", "Admin year starts (month)"], "set.r.year": ["السنة الإدارية والمالية الحالية", "Current admin/financial year"],
   "set.sec.payroll": ["الرواتب", "Payroll"], "set.sec.leave": ["الإجازات", "Leave"], "set.sec.career": ["الترقيات والعلاوات", "Promotions"],
-  "set.sec.alerts": ["التنبيهات", "Alerts"], "set.sec.year": ["السنة الإدارية", "Admin year"], "set.rulesSaved": ["تم حفظ القواعد", "Rules saved"],
+  "set.sec.alerts": ["التنبيهات", "Alerts"], "set.rulesSaved": ["تم حفظ القواعد", "Rules saved"],
   "set.account": ["الحساب", "Account"], "set.signedAs": ["مسجّل باسم {name}", "Signed in as {name}"], "set.about": ["حول البرنامج", "About"],
   "set.aboutText": ["برنامج Windows محلي لإدارة بيانات موظفي القسم ومعاملاتهم الإدارية والمالية، مع أرشفة الكتب الرسمية وإصدار التقارير. يعمل دون إنترنت وتبقى البيانات على هذا الحاسوب.",
     "A local Windows program for the department's staff records, administrative and financial transactions, document archive and reports. Works offline; data stays on this computer."],
@@ -363,11 +373,13 @@ const D = {
   "upd.e.certificate": ["تعذّر الاتصال الآمن (شهادة)", "Secure connection failed (certificate)"], "upd.e.dns": ["تعذّر الوصول إلى github.com", "Can't reach github.com"],
   "upd.e.timeout": ["انتهت مهلة الاتصال", "The connection timed out"], "upd.e.blocked": ["الاتصال محجوب", "The connection was blocked"],
   "upd.e.not_found": ["لم يتم العثور على الإصدارات", "Releases not found"], "upd.e.checksum_mismatch": ["الملف المنزّل تالف (لم يطابق SHA-256) وتم حذفه", "The download was damaged (SHA-256) and was deleted"],
+  "upd.e.http": ["تعذّر جلب معلومات التحديث من GitHub", "GitHub did not return the update information"],
   "upd.e.no_checksum": ["لا توجد بصمة SHA-256 منشورة لهذا الملف", "No SHA-256 published for this file"], "upd.e.no_installer": ["هذا الإصدار بلا ملف تثبيت لـ Windows", "This release has no Windows installer"],
 
   "err.engine.title": ["توقف محرك البرنامج", "The engine stopped"], "err.engine.text": ["بياناتك محفوظة. أعد تشغيل المحرك للمتابعة؛ إن تكرر ذلك انسخ التفاصيل وأرسلها للدعم.",
     "Your data is safe. Restart the engine to continue; if it happens again, copy the details for support."],
-  "err.engine.restart": ["إعادة تشغيل المحرك", "Restart the engine"], "err.engine.log": ["فتح السجل", "Open the log"],
+  "err.engine.restart": ["إعادة تشغيل المحرك", "Restart the engine"], "err.page.title": ["تعذّر عرض هذه الصفحة", "This page could not be shown"], "err.page.text": ["بياناتك محفوظة. أعد المحاولة أو انتقل إلى قسم آخر.", "Your data is safe. Try again or open another section."],
+  "err.engine.log": ["فتح السجل", "Open the log"],
   "err.wrong_pin": ["الرقم السري غير صحيح", "Wrong PIN"], "err.invalid_pin": ["الرقم السري يجب أن يكون من 4 إلى 8 أرقام", "The PIN must be 4 to 8 digits"],
   "err.pin_wait": ["محاولات كثيرة خاطئة، انتظر قليلاً", "Too many wrong tries; wait a moment"], "err.locked": ["البرنامج مقفل", "UniStaff is locked"],
   "err.no_scanner": ["الماسح الضوئي غير متصل", "The scanner is not connected"], "err.scan_no_paper": ["لا توجد ورقة في الماسح", "No paper in the scanner"],
@@ -384,28 +396,34 @@ const D = {
   "err.busy": ["هناك عملية تعمل في الخلفية، انتظر انتهاءها", "A background job is running, please wait"], "err.not_found": ["السجل غير موجود", "Not found"],
   "err.last_admin": ["يجب أن يبقى مدير نظام فعّال واحد على الأقل", "Keep at least one active administrator"], "err.self_delete": ["لا يمكنك حذف حسابك", "You can't delete your own account"],
   "err.unsupported_file": ["نوع الملف غير مدعوم", "This file type isn't supported"], "err.too_large": ["الملف أكبر من 50 ميغابايت", "The file is larger than 50 MB"],
-  "err.approved": ["الكشف معتمد؛ أعد فتحه أولاً", "This payroll is approved; reopen it first"], "err.bad_backup": ["الملف ليس نسخة احتياطية من UniStaff", "Not a UniStaff backup"],
+  "err.approved": ["الكشف معتمد؛ أعد فتحه أولاً", "This payroll is approved; reopen it first"], "err.payroll_changed": ["تغيّرت بيانات بعد إعداد الكشف؛ أعد الحساب ثم اعتمده", "Data changed after this payroll was prepared; recalculate, then approve"],
+  "err.not_started": ["لم تبدأ هذه الإجازة بعد", "This leave has not started yet"], "err.already_setup": ["يوجد مدير نظام مسبقاً", "An administrator already exists"],
+  "err.damaged_backup": ["ملف النسخة الاحتياطية تالف؛ لم يتغير شيء في بياناتك الحالية", "This backup is damaged; your current data was not touched"],
+  "err.internal": ["حدث خطأ غير متوقع؛ لم يُحفظ شيء. التفاصيل في سجل المحرك.", "Something went wrong and nothing was saved. Details are in the engine log."],
+  "err.bad_backup": ["الملف ليس نسخة احتياطية من UniStaff", "Not a UniStaff backup"],
   "err.not_empty": ["المثال يُضاف إلى نظام فارغ فقط", "The example can only be added to an empty system"], "err.over_balance": ["يتجاوز الرصيد المتبقي", "Exceeds the remaining balance"],
   "err.overlap": ["يتداخل مع سجل آخر", "Overlaps another record"], "err.empty_file": ["الملف فارغ", "The file is empty"],
   "err.no_name_column": ["لم يُعثر على عمود «الاسم الكامل»", "No 'Full name' column found"], "err.cancelled": ["تم الإلغاء", "Cancelled"],
 
-  "job.export": ["تصدير", "Export"], "job.backup": ["نسخة احتياطية", "Backup"], "job.demo": ["إنشاء المثال", "Creating the example"], "job.update": ["تنزيل التحديث", "Downloading the update"],
+  "job.export": ["تصدير", "Export"], "job.backup": ["نسخة احتياطية", "Backup"], "job.demo": ["إنشاء المثال", "Creating the example"], "job.update": ["تنزيل التحديث", "Downloading the update"], "job.scan": ["مسح ضوئي", "Scanning"],
   "job.cancel": ["إيقاف", "Cancel"],
 
   "pal.placeholder": ["ابحث عن صفحة أو موظف أو كتاب…", "Search pages, employees, documents…"], "pal.pages": ["الصفحات", "Pages"], "pal.records": ["السجلات", "Records"],
   "pal.actions": ["إجراءات", "Actions"],
   "sc.title": ["اختصارات لوحة المفاتيح", "Keyboard shortcuts"], "sc.search": ["البحث", "Search"], "sc.help": ["الاختصارات", "Shortcuts"],
-  "sc.focus": ["وضع التركيز", "Focus mode"], "sc.close": ["إغلاق", "Close"], "sc.back": ["رجوع / تقدّم", "Back / forward"], "sc.undo": ["تراجع / إعادة", "Undo / redo"],
+  "sc.focus": ["وضع التركيز", "Focus mode"], "sc.close": ["إغلاق", "Close"], "sc.back": ["رجوع / تقدّم", "Back / forward"], "sc.undo": ["التراجع عن حذف / إعادته", "Undo / redo a deletion"],
   "sc.zoom": ["حجم النص", "Text size"], "sc.grid": ["التنقل في الجداول", "Move in tables"], "sc.new": ["سجل جديد", "New record"],
   "focus.exit": ["خروج (Esc)", "Exit (Esc)"], "arrange.done": ["تم", "Done"], "arrange.hide": ["إخفاء", "Hide"],
   "win.min": ["تصغير", "Minimise"], "win.max": ["تكبير", "Maximise"], "win.restore": ["استعادة الحجم", "Restore"], "win.close": ["إغلاق", "Close"],
+  "nav.label": ["أقسام البرنامج", "Sections"],
+  "cal.prevYear": ["السنة السابقة", "Previous year"], "cal.nextYear": ["السنة التالية", "Next year"], "cal.prevMonth": ["الشهر السابق", "Previous month"], "cal.nextMonth": ["الشهر التالي", "Next month"],
   "theme.toggle": ["تبديل السمة", "Toggle theme"], "upd.icon": ["يتوفر تحديث", "Update available"],
   "list.title": ["القوائم المحفوظة", "Saved lists"],
   "list.hint": ["ما تكتبه في حقول العنوان الوظيفي والتخصص والجامعة والقسم وأسماء المستمسكات يُحفظ هنا ويظهر خياراً في المرة القادمة. اضغط على قيمة لتعديلها.",
     "Values typed for job title, specialization, university, department and paper names are kept here and offered next time. Click a value to rename it."],
   "list.job_title": ["العناوين الوظيفية", "Job titles"], "list.specialization": ["التخصصات", "Specializations"], "list.university": ["الجامعات", "Universities"],
   "list.department": ["الأقسام", "Departments"], "list.division": ["الشعب", "Divisions"], "list.unit": ["الوحدات", "Units"],
-  "list.paper_type": ["أسماء المستمسكات", "Paper names"], "list.count": ["{n} قيمة", "{n} values"], "list.addPh": ["إضافة قيمة…", "Add a value…"],
+  "list.paper_type": ["أسماء المستمسكات", "Paper names"], "list.count": ["[[n:قيمة واحدة|قيمتان|# قيم|# قيمة|# قيمة]]", "[[n:# value|# values]]"], "list.addPh": ["إضافة قيمة…", "Add a value…"],
   "list.removeText": ["إزالة «{v}» من الخيارات؟ لا يتغير شيء في سجلات الموظفين.", "Remove “{v}” from the choices? Employee records stay as they are."],
   "list.newValue": ["«{v}» — قيمة جديدة تُحفظ مع السجل", "“{v}” — a new value, kept when you save"],
   "pap.formTitle": ["المستمسكات والملفات الممسوحة", "Papers and scanned files"],
@@ -447,11 +465,23 @@ export type Key = keyof typeof D;
 export type Lang = "ar" | "en";
 type Vars = Record<string, string | number>;
 
-function fill(s: string, vars?: Vars) {
+const plural = { ar: new Intl.PluralRules("ar"), en: new Intl.PluralRules("en") };
+const FORM: Record<string, number> = { one: 0, two: 1, few: 2, many: 3, other: 4, zero: 4 };
+
+/** `{x}` puts a value in the sentence. `[[n:one|two|few|many|other]]` (Arabic) or `[[n:one|other]]` (English) picks the
+ *  form that agrees with the number n, where `#` is the number: 1 يوم واحد، 2 يومان، 3 أيام، 11 يوماً، 100 يوم. */
+function fill(s: string, lang: Lang, vars?: Vars) {
+  if (vars && s.includes("[[")) {
+    s = s.replace(/\[\[(\w+):([^\]]+)\]\]/g, (_, k, list: string) => {
+      const forms = list.split("|");
+      const cat = plural[lang].select(Number(vars[k]));
+      return (forms.length === 2 ? forms[cat === "one" ? 0 : 1] : forms[FORM[cat]]).replace("#", String(vars[k]));
+    });
+  }
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`)) : s;
 }
 
-interface I18n {
+export interface I18n {
   lang: Lang;
   dir: "rtl" | "ltr";
   setLang: (l: Lang) => void;
@@ -477,7 +507,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const i = lang === "ar" ? 0 : 1;
     return {
       lang, dir, setLang,
-      t: (k, vars) => fill(D[k]?.[i] ?? k, vars),
+      t: (k, vars) => fill(D[k]?.[i] ?? k, lang, vars),
       tf: (key) => FIELDS[key]?.[i] ?? EXTRA[key]?.[i] ?? key,
       to: (v) => (v === null || v === undefined || v === "" ? "" : OPTIONS[String(v)]?.[i] ?? String(v)),
       tk: (kind) => KINDS[kind]?.[i] ?? kind,
@@ -489,12 +519,27 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 export const useI18n = () => useContext(Ctx);
 
+/** What an entry of the activity log is about, in the interface's language (the engine writes plain keys and numbers). */
+export function logSummary({ t, tf, to, tr }: I18n, r: { action: string; entity: string | null; summary: string }): string {
+  const s = r.summary || "";
+  let m: RegExpExecArray | null;
+  if ((m = /^(\d+) rows\.(\w+)$/.exec(s))) return `${t("c.records", { n: Number(m[1]) })} · ${m[2].toUpperCase()}`;
+  if ((m = /^(\d+) employees$/.exec(s))) return t("c.records", { n: Number(m[1]) });
+  if ((m = /^(\d+) added, (\d+) skipped, (\d+) failed$/.exec(s))) return `${t("emp.import.done", { n: Number(m[1]) })}${m[2] !== "0" ? ` · ${t("emp.import.skipped", { n: m[2] })}` : ""}`;
+  if ((m = /^(\w+)\.(pdf|xlsx)$/.exec(s))) return `${tr(m[1])} · ${m[2].toUpperCase()}`;
+  if (r.entity === "lists" && (m = /^(\w+): (.*)$/.exec(s))) return `${tf(m[1])}: ${m[2]}`;
+  if (["advances", "advance_payments"].includes(r.entity ?? "") && /^[\d.]+$/.test(s)) return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Number(s));
+  if (s === "rules" || s === "lock" || s === "photo") return "";
+  if (s === "resume") return t("lv.resume");
+  return to(s) === s ? tf(s) : to(s);
+}
+
 /** Translate an engine error code into a sentence. */
 export function errorText(t: I18n["t"], e: any): string {
   const code = e?.code as string | undefined;
   const key = `err.${code}` as Key;
-  if (code && key in D) return t(key, { name: e?.data?.other?.full_name ?? e?.data?.other?.subject ?? "" });
+  if (code && key in D) return t(key, { n: e?.data?.n ?? 0, name: e?.data?.other?.full_name ?? e?.data?.other?.subject ?? "" });
   const ukey = `upd.e.${code}` as Key;
   if (code && ukey in D) return t(ukey);
-  return e?.message || t("c.unknownError");
+  return code || !e?.message ? t("c.unknownError") : e.message;
 }

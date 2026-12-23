@@ -1,6 +1,7 @@
 import { CircleArrowDown, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { EngineDown, Gestures, Palette, Shortcuts } from "./components/shell/overlays";
+import { ErrorBoundary } from "./components/shell/ErrorBoundary";
 import { Sidebar } from "./components/shell/Sidebar";
 import { TitleBar } from "./components/shell/window";
 import { Button } from "./components/ui/button";
@@ -47,10 +48,10 @@ export default function App() {
   useEffect(() => onEngineState((isDown, detail) => { if (isDown) setDown(detail ?? "engine"); }), []);
   useEffect(() => { api.info().then((i: any) => setVersion(i.version)).catch(() => undefined); }, []);
   useEffect(() => { if (session.ready || down) hideSplash(); }, [session.ready, down]);
-  if (down) return <><TitleBar version={version} /><EngineDown detail={down} onRestarted={() => { setDown(null); void session.refresh(); }} /></>;
+  const stopped = down ?? (session.ready && !session.user && !session.locked ? session.failed ?? "engine" : null);
+  if (stopped) return <><TitleBar version={version} /><EngineDown detail={stopped} onRestarted={() => { setDown(null); session.refresh().catch(() => undefined); }} /></>;
   if (!session.ready) return null;
   if (session.locked) return <><TitleBar version={version} /><LockScreen /></>;
-  if (!session.user) return null; // the engine signs in the single local user by itself
   return <Shell version={version} />;
 }
 
@@ -102,12 +103,13 @@ function Shell({ version }: { version: string }) {
                 <CircleArrowDown className="size-4" />
                 <span className="flex-1">{t("upd.banner", { v: upd.version ?? "" })}</span>
                 <Button size="sm" variant="primary" onClick={() => navigate("updates")}>{t("upd.view")}</Button>
-                <button aria-label={t("a.close")} onClick={() => setHideBanner(true)}><X className="size-4" /></button>
+                <button type="button" aria-label={t("a.close")} onClick={() => setHideBanner(true)}><X className="size-4" /></button>
               </div>
             </div>
           )}
-          <div key={route.slice(0, 2).join("/")} className={cn("u-page mx-auto w-full max-w-[1680px] px-6 py-6 lg:px-8 lg:py-8 2xl:px-12", position === "bottom" && !nav.focus && "pb-28")}>
-            <Suspense fallback={<SkeletonRows />}>{content}</Suspense>
+          <div key={route.slice(0, 2).join("/")} className={cn("u-page mx-auto w-full max-w-[1680px] px-6 py-6 lg:px-8 lg:py-8 2xl:px-12")}
+            style={{ paddingBottom: "calc(var(--dock-h) + 2rem)" }}>
+            <ErrorBoundary><Suspense fallback={<SkeletonRows />}>{content}</Suspense></ErrorBoundary>
           </div>
         </main>
       </div>

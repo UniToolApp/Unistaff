@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { raise } from "../../lib/toplayer";
 
 /** Global tooltip layer: every `title` becomes `data-tip`, shown in a custom bubble. The browser tooltip never appears. */
 export function TooltipLayer() {
@@ -6,6 +7,7 @@ export function TooltipLayer() {
     const tip = document.createElement("div");
     tip.id = "u-tip";
     tip.setAttribute("role", "tooltip");
+    tip.setAttribute("popover", "manual"); // above dialogs too
     document.body.appendChild(tip);
     let cur: HTMLElement | null = null;
     let timer = 0;
@@ -47,7 +49,7 @@ export function TooltipLayer() {
       clearTimeout(timer);
       tip.classList.remove("on");
       if (!el || !el.getAttribute("data-tip")) return;
-      timer = window.setTimeout(() => { place(el); tip.classList.add("on"); }, 380);
+      timer = window.setTimeout(() => { if (!el.isConnected) return; raise(tip); place(el); tip.classList.add("on"); }, 380);
     };
     const hide = () => { cur = null; clearTimeout(timer); tip.classList.remove("on"); };
     document.addEventListener("pointerover", over);
