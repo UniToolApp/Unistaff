@@ -51,28 +51,28 @@ function SearchAll() {
     <>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-muted" />
-        <Input autoFocus value={qLive} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }} placeholder={t("arc.placeholder")} className="h-12 ps-12 text-[15px]" />
+        <Input autoFocus value={qLive} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }} placeholder={t("arc.placeholder")} className="h-12 ps-12 text-base" />
       </div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="w-64"><RefPicker kind="employees" value={emp} onChange={setEmp} placeholder={t("c.employee")} /></div>
         <Select value={kind} onChange={setKind} clearable placeholder={t("arc.kind")} options={kinds.map((k) => ({ value: k, label: tk(k) }))} className="w-52" />
         <DatePicker value={from} onChange={setFrom} placeholder={t("c.from")} className="w-40" />
         <DatePicker value={to_} onChange={setTo} placeholder={t("c.to")} className="w-40" />
-        {data && active && <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data.length })}</span>}
+        {data && active && <span className="ms-auto text-xs text-muted">{t("c.records", { n: data.length })}</span>}
       </div>
       {!active ? <EmptyState title={t("arc.hint")} /> : loading && !data ? <SkeletonRows /> : !data?.length ? <EmptyState title={t("c.noResults")} /> : (
         <div className="u-stagger space-y-5">
           {groups.map(([k, rows]) => (
             <Card key={k} className="overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-[13px] font-semibold">{tk(k)}<Badge>{rows.length}</Badge></div>
+              <div className="flex items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-sm font-semibold">{tk(k)}<Badge>{rows.length}</Badge></div>
               <ul className="divide-y divide-border">
                 {rows.map((r) => (
                   <li key={r.id}>
-                    <a href={recordHref(k, r.id, r.employee_id)} className="flex items-center gap-4 px-5 py-2.5 text-[13px] transition-colors hover:bg-surface-2/60">
-                      <span className="w-28 shrink-0 text-[12px] tabular text-muted">{r.date ? fmtDate(r.date, lang) : "—"}</span>
+                    <a href={recordHref(k, r.id, r.employee_id)} className="flex items-center gap-4 px-5 py-2.5 text-sm transition-colors hover:bg-surface-2/60">
+                      <span className="w-28 shrink-0 text-xs tabular text-muted">{r.date ? fmtDate(r.date, lang) : "—"}</span>
                       <span className="min-w-0 flex-1 truncate">{to(r.title) || r.title}</span>
-                      {r.doc_no && <span className="text-[12px] text-muted" dir="ltr">#{r.doc_no}</span>}
-                      {r.employee_name && k !== "employees" && <span className="text-[12.5px] text-muted">{r.employee_name}</span>}
+                      {r.doc_no && <span className="text-xs text-muted" dir="ltr">#{r.doc_no}</span>}
+                      {r.employee_name && k !== "employees" && <span className="text-xs text-muted">{r.employee_name}</span>}
                       {r.type && <Badge tone={toneOf(r.type)}>{to(r.type)}</Badge>}
                     </a>
                   </li>
@@ -99,12 +99,12 @@ function Files() {
         <Card className="overflow-hidden">
           <ul className="divide-y divide-border">
             {data.map((f) => (
-              <li key={f.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
+              <li key={f.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
                 <Paperclip className="size-4 shrink-0 text-muted" />
                 <button className="min-w-0 flex-1 truncate text-start hover:text-accent" dir="auto" onClick={() => void openAttachment(f.id)}>{f.file_name}</button>
-                <a href={recordHref(f.entity, f.entity_id, f.owner_employee)} className="text-[12.5px] text-muted hover:text-accent">{tk(f.entity)}</a>
-                <span className="w-20 text-end text-[12px] text-muted" dir="ltr">{fmtBytes(f.size)}</span>
-                <span className="w-28 text-end text-[12px] text-muted">{fmtDate(f.added_at, lang)}</span>
+                <a href={recordHref(f.entity, f.entity_id, f.owner_employee)} className="text-xs text-muted hover:text-accent">{tk(f.entity)}</a>
+                <span className="w-20 text-end text-xs text-muted" dir="ltr">{fmtBytes(f.size)}</span>
+                <span className="w-28 text-end text-xs text-muted">{fmtDate(f.added_at, lang)}</span>
               </li>
             ))}
           </ul>

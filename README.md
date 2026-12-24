@@ -24,14 +24,13 @@
 
 <p align="center"><img src="docs/screenshots/demo.gif" width="860" alt="A short tour: dashboard, employees, new employee, employee file, leave limits, payroll"></p>
 
-## What's new in 0.4.0
+## What's new in 0.5.0
 
-- **Payroll and advances:** an installment never exceeds what the salary holds, payments made by hand are not taken again, and a sheet whose data changed must be recalculated before approval.
-- **Leave and career:** a leave across the new year uses each year's balance, and entering an old promotion no longer changes the current grade.
-- **Safer data:** a damaged backup is refused before anything is touched, and Ctrl+Z restores a deletion.
-- **Forms:** closing with unsaved changes asks first, and Save stays in view at every text size.
-- **Bottom dock:** fits the window, groups the sections, and has search, theme and lock.
-- **Import:** Arabic Windows CSV files, dates such as 5/3/1990, and duplicates inside the file.
+- **New look:** the same UI components as UniOMR, in bottle green with gold for the open page, in light and dark.
+- **Bottom dock:** macOS-style coloured tiles that grow under the pointer, grouped by section, with search, theme and lock.
+- **Tables:** drag a heading to move a column, drag its edge to resize it, right-click to show or hide columns.
+- **Key figures:** one bar on the dashboard, payroll, promotions and analytics pages.
+- **Fix:** an item dragged to a new place no longer jumps back.
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 

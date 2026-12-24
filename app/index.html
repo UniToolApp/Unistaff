@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>UniStaff</title>
     <style>
-      html, body { margin: 0; background: #161b24; }
-      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #161b24;
+      html, body { margin: 0; background: #0f3d2a; }
+      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #0f3d2a;
         transition: opacity 380ms cubic-bezier(.22,1,.36,1); }
       #splash.out { opacity: 0; pointer-events: none; }
       #splash .wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; }
       #splash .halo { position: absolute; top: 50%; left: 50%; width: 360px; height: 360px; margin: -200px 0 0 -180px; border-radius: 50%;
         background: radial-gradient(circle, rgba(241,207,123,.20) 0%, rgba(31,114,80,.22) 38%, transparent 68%);
         animation: sp-halo 1.6s cubic-bezier(.22,1,.36,1) both; }
-      #splash .name { position: relative; font-family: "Noto Kufi Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif; font-weight: 700;
+      #splash .name { position: relative; font-family: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif; font-weight: 600;
         font-size: 34px; letter-spacing: .5px; color: #fff; direction: ltr;
         background: linear-gradient(180deg, #ffffff 0%, #fff3cc 55%, #f1cf7b 100%); -webkit-background-clip: text; background-clip: text;
         -webkit-text-fill-color: transparent; animation: sp-name 620ms 380ms cubic-bezier(.34,1.4,.64,1) both; }
-      #splash .tag { position: relative; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 13px; color: #9aa3b2;
+      #splash .tag { position: relative; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 13px; color: #9dbbab;
         animation: sp-up 420ms 560ms cubic-bezier(.22,1,.36,1) both; }
       #splash .bar { position: relative; width: 120px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.08);
         animation: sp-up 420ms 680ms cubic-bezier(.22,1,.36,1) both; }

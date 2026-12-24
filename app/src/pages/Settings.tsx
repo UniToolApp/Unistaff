@@ -45,7 +45,7 @@ export default function Settings({ route }: { route: string[] }) {
         <nav className="flex gap-1 overflow-x-auto lg:sticky lg:top-6 lg:h-fit lg:flex-col">
           {secs.map((s) => (
             <button key={s.id} onClick={() => navigate("settings", s.id)}
-              className={cn("shrink-0 rounded-md px-3 py-2 text-start text-[13.5px] transition-colors", s.id === sec ? "bg-accent-soft font-semibold text-accent-strong" : "text-muted hover:bg-surface-2 hover:text-fg")}>{t(s.label)}</button>
+              className={cn("shrink-0 rounded-md px-3 py-2 text-start text-sm transition-colors", s.id === sec ? "bg-accent-soft font-semibold text-accent-strong" : "text-muted hover:bg-surface-2 hover:text-fg")}>{t(s.label)}</button>
           ))}
         </nav>
         <div key={sec} className="u-fade min-w-0 space-y-5">
@@ -67,7 +67,7 @@ export default function Settings({ route }: { route: string[] }) {
 function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4 last:border-0">
-      <div className="min-w-48 flex-1"><div className="text-[13.5px] font-medium">{label}</div>{hint && <div className="text-[12px] text-muted">{hint}</div>}</div>
+      <div className="min-w-48 flex-1"><div className="text-sm font-medium">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>
       <div>{children}</div>
     </div>
   );
@@ -76,7 +76,7 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; ch
 function Appearance() {
   const { t } = useI18n();
   const { look, set, reset } = useTheme();
-  const accents: { v: Accent; c: string }[] = [{ v: "green", c: "#2e7d57" }, { v: "blue", c: "#2563eb" }, { v: "orange", c: "#c2410c" }, { v: "graphite", c: "#475569" }];
+  const accents: { v: Accent; c: string }[] = [{ v: "green", c: "#17694a" }, { v: "blue", c: "#2b5fb3" }, { v: "orange", c: "#b0520b" }, { v: "graphite", c: "#4a5363" }];
   return (
     <Card>
       <CardHeader title={t("set.appearance")} actions={<Button size="sm" variant="ghost" onClick={reset}><RotateCcw />{t("set.resetSection")}</Button>} />
@@ -95,7 +95,7 @@ function Appearance() {
       <Row label={t("set.textSize")} hint="Ctrl + / Ctrl − / Ctrl 0">
         <div className="flex items-center gap-3">
           <input type="range" min={80} max={140} step={5} value={look.zoom} onChange={(e) => set({ zoom: Number(e.target.value) })} className="w-48 accent-[var(--accent)]" />
-          <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{look.zoom}%</span>
+          <span className="w-12 text-xs tabular text-muted" dir="ltr">{look.zoom}%</span>
         </div>
       </Row>
       <Row label={t("set.motion")}><Segmented<Motion> value={look.motion} onChange={(v) => set({ motion: v })} options={[{ value: "system", label: t("set.motionSystem") }, { value: "reduce", label: t("set.motionReduce") }]} /></Row>
@@ -164,7 +164,7 @@ function NavSettings() {
           <Row label={t("set.width")}>
             <div className="flex items-center gap-3">
               <input type="range" min={180} max={360} step={4} value={prefs.width} onChange={(e) => nav.set({ width: Number(e.target.value) }, false)} className="w-48 accent-[var(--accent)]" />
-              <span className="w-12 text-[12.5px] tabular text-muted" dir="ltr">{prefs.width}px</span>
+              <span className="w-12 text-xs tabular text-muted" dir="ltr">{prefs.width}px</span>
             </div>
           </Row>
         )}
@@ -176,14 +176,14 @@ function NavSettings() {
         <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
           {GROUPS.map((g) => (
             <div key={g}>
-              <div className="mb-1.5 text-[11.5px] font-semibold text-muted">{t(`group.${g}` as Key)}</div>
+              <div className="mb-1.5 text-2xs font-semibold text-muted">{t(`group.${g}` as Key)}</div>
               <ul className="space-y-1">
                 {prefs.order[g].map((id) => {
                   const p = PAGES.find((x) => x.id === id)!;
                   const hidden = prefs.hidden.includes(id);
                   return (
                     <li key={id} data-sort-id={id} data-sort-group={`order-${g}`} onPointerDown={sort.start(id, `order-${g}`)}
-                      className={cn("flex cursor-grab touch-none items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] transition-opacity", hidden && "opacity-50")}>
+                      className={cn("flex cursor-grab touch-none items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-sm transition-opacity", hidden && "opacity-50")}>
                       <GripVertical className="size-4 text-muted" />
                       <p.icon className="size-4 text-muted" />
                       <span className="flex-1">{t(p.label)}</span>
@@ -241,13 +241,13 @@ function Security() {
         <Row label={t("lock.state")}>
           {st?.enabled ? (
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-success-soft px-2.5 py-1 text-[12px] text-success">{t("lock.on")}</span>
+              <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs text-success">{t("lock.on")}</span>
               {can("admin", "write") && <><Button size="sm" onClick={() => setForm("change")}>{t("lock.change")}</Button>
                 <Button size="sm" variant="ghost" onClick={() => setForm("clear")}>{t("lock.remove")}</Button></>}
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] text-muted">{t("lock.off")}</span>
+              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted">{t("lock.off")}</span>
               {can("admin", "write") && <Button size="sm" variant="primary" onClick={() => setForm("set")}>{t("lock.setup")}</Button>}
             </div>
           )}
@@ -325,11 +325,11 @@ function Data() {
         {!backups?.length ? <EmptyState small title={t("c.nothing")} /> : (
           <ul className="divide-y divide-border">
             {backups.map((b) => (
-              <li key={b.path} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
+              <li key={b.path} className="flex items-center gap-3 px-5 py-2.5 text-sm">
                 <DatabaseBackup className="size-4 text-muted" />
                 <span className="flex-1 truncate" dir="ltr">{b.name}</span>
-                <span className="text-[12px] text-muted" dir="ltr">{fmtBytes(b.size)}</span>
-                <span className="w-40 text-end text-[12px] text-muted">{fmtDateTime(b.time, lang)}</span>
+                <span className="text-xs text-muted" dir="ltr">{fmtBytes(b.size)}</span>
+                <span className="w-40 text-end text-xs text-muted">{fmtDateTime(b.time, lang)}</span>
                 {writable && <Button size="sm" variant="ghost" onClick={() => void restore({ path: b.path })}>{t("a.restore")}</Button>}
               </li>
             ))}
@@ -408,7 +408,7 @@ function Rules() {
   );
   const on = (k: string) => data?.payroll?.enabled?.[k] !== false;
   const onSwitch = (k: string) => (
-    <span className="flex items-center gap-2 text-[12px] text-muted" title={t("set.ruleActive")}>
+    <span className="flex items-center gap-2 text-xs text-muted" title={t("set.ruleActive")}>
       <Switch checked={on(k)} onChange={(v) => put(["payroll", "enabled", k], v)} />
     </span>
   );
@@ -422,7 +422,7 @@ function Rules() {
   return (
     <>
       <div className="sticky top-0 z-10 -mx-1 flex items-center gap-3 rounded-lg border border-border bg-surface/90 px-4 py-2.5 backdrop-blur">
-        <span className="flex-1 text-[12.5px] text-muted">{t("set.rulesHint")}</span>
+        <span className="flex-1 text-xs text-muted">{t("set.rulesHint")}</span>
         <Button variant="primary" loading={busy} disabled={!dirty} onClick={save}><Save />{t("a.save")}</Button>
       </div>
       <Card>
@@ -448,7 +448,7 @@ function Rules() {
           ))}
           {s.title === "set.sec.payroll" && (
             <div className="border-t border-border p-5">
-              <div className="mb-3 flex items-center gap-3 text-[13.5px] font-medium"><span className="flex-1">{t("set.r.certificatePct")}</span>{onSwitch("certificate")}</div>
+              <div className="mb-3 flex items-center gap-3 text-sm font-medium"><span className="flex-1">{t("set.r.certificatePct")}</span>{onSwitch("certificate")}</div>
               <div className={cn("grid gap-3 sm:grid-cols-4", !on("certificate") && "pointer-events-none opacity-40")}>
                 {Object.keys(data.payroll.certificatePct).map((d) => (
                   <Field key={d} label={to(d)}>{num(["payroll", "certificatePct", d])}</Field>
@@ -458,7 +458,7 @@ function Rules() {
           )}
           {s.title === "set.sec.career" && (
             <div className="border-t border-border p-5">
-              <div className="mb-3 text-[13.5px] font-medium">{t("set.r.promotionYears")}</div>
+              <div className="mb-3 text-sm font-medium">{t("set.r.promotionYears")}</div>
               <div className="grid grid-cols-5 gap-3">
                 {Object.keys(data.career.promotionYears).sort((a, b) => Number(b) - Number(a)).map((g) => (
                   <Field key={g} label={t("set.grade", { n: g })}>{num(["career", "promotionYears", g])}</Field>
@@ -473,7 +473,7 @@ function Rules() {
         <CardHeader title={t("set.scale")} description={t("set.scaleHint")}
           actions={<>{onSwitch("salaryScale")}<Button size="sm" variant="ghost" onClick={() => void resetSec("salaryScale")}><RotateCcw />{t("set.resetSection")}</Button></>} />
         <div className={cn("overflow-x-auto p-4", !on("salaryScale") && "pointer-events-none opacity-40")}>
-          <table className="text-[12.5px]">
+          <table className="text-xs">
             <thead><tr><th />{Array.from({ length: 11 }, (_, i) => <th key={i} className="px-1 pb-2 text-center font-semibold text-muted">{i + 1}</th>)}</tr></thead>
             <tbody>
               {Object.keys(data.salaryScale).sort((a, b) => Number(a) - Number(b)).map((g) => (
@@ -515,7 +515,7 @@ function Lists() {
   if (loading && !data) return <SkeletonRows />;
   return (
     <>
-      <p className="text-[13px] text-muted">{t("list.hint")}</p>
+      <p className="text-sm text-muted">{t("list.hint")}</p>
       {LIST_SECTIONS.map((sec) => (
         <Card key={sec.key}>
           <CardHeader title={t(sec.label)} description={t("list.count", { n: data?.[sec.key]?.length ?? 0 })} />
@@ -526,7 +526,7 @@ function Lists() {
                 <Input autoFocus value={editing.v} onChange={(e) => setEditing({ ...editing, v: e.target.value })} className="h-8 w-56" onBlur={() => setEditing(null)} />
               </form>
             ) : (
-              <span key={v} className="group inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface-2/60 ps-3 pe-1 text-[12.5px]">
+              <span key={v} className="group inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface-2/60 ps-3 pe-1 text-xs">
                 <button className="max-w-[260px] truncate hover:text-accent" title={t("a.rename")} onClick={() => setEditing({ key: sec.key, old: v, v })}>{v}</button>
                 <button aria-label={t("a.remove")} title={t("a.remove")} className="grid size-6 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger"
                   onClick={async () => { if (await confirm({ title: t("a.remove"), text: t("list.removeText", { v }), confirm: t("a.remove"), danger: true })) await run("lists.remove", { key: sec.key, value: v }); }}>
@@ -557,7 +557,7 @@ function Weekend({ value, onChange }: { value: number[]; onChange: (v: number[])
         const on = value.includes(d);
         return (
           <button key={d} onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d].sort())}
-            className={cn("u-press h-8 rounded-md border px-2.5 text-[12.5px]", on ? "border-primary bg-primary text-primary-fg" : "border-border text-muted hover:bg-surface-2")}>{name(d)}</button>
+            className={cn("u-press h-8 rounded-md border px-2.5 text-xs", on ? "border-primary bg-primary text-primary-fg" : "border-border text-muted hover:bg-surface-2")}>{name(d)}</button>
         );
       })}
     </div>
@@ -574,7 +574,7 @@ function CustomRules({ rules, onChange }: { rules: CustomRule[]; onChange: (v: C
   return (
     <Card>
       <CardHeader title={t("set.customRules")} description={t("set.customRulesHint")} actions={<Button size="sm" onClick={add}><Plus />{t("set.addRule")}</Button>} />
-      {!rules.length ? <div className="px-5 py-6 text-center text-[13px] text-muted">{t("set.noCustomRules")}</div> : (
+      {!rules.length ? <div className="px-5 py-6 text-center text-sm text-muted">{t("set.noCustomRules")}</div> : (
         <ul className="divide-y divide-border">
           {rules.map((r, i) => (
             <li key={r.id} className={cn("grid items-end gap-3 px-5 py-3.5 sm:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))_auto]", !r.enabled && "opacity-60")}>
@@ -641,7 +641,7 @@ function Templates() {
       <div className="grid md:grid-cols-[220px_1fr]">
         <ul className="border-b border-border p-2 md:border-b-0 md:border-e">
           {list.map((x) => (
-            <li key={x.id}><button onClick={() => setCur(x)} className={cn("w-full rounded-md px-3 py-2 text-start text-[13px]", cur?.id === x.id ? "bg-accent-soft font-semibold text-accent-strong" : "hover:bg-surface-2")}>{x.name}</button></li>
+            <li key={x.id}><button onClick={() => setCur(x)} className={cn("w-full rounded-md px-3 py-2 text-start text-sm", cur?.id === x.id ? "bg-accent-soft font-semibold text-accent-strong" : "hover:bg-surface-2")}>{x.name}</button></li>
           ))}
         </ul>
         {cur ? (
@@ -652,7 +652,7 @@ function Templates() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(data.placeholders as string[]).map((p) => (
-                <button key={p} onClick={() => insert(p)} className="rounded-full border border-border px-2.5 py-0.5 text-[11.5px] text-muted hover:border-accent hover:text-accent">{p === "today" ? t("c.today") : p === "org" ? t("set.org") : tf(p)}</button>
+                <button key={p} onClick={() => insert(p)} className="rounded-full border border-border px-2.5 py-0.5 text-2xs text-muted hover:border-accent hover:text-accent">{p === "today" ? t("c.today") : p === "org" ? t("set.org") : tf(p)}</button>
               ))}
             </div>
             <Textarea id="tpl-body" rows={14} value={cur.body ?? ""} onChange={(e) => setCur({ ...cur, body: e.target.value })} className="leading-loose" />
@@ -672,11 +672,11 @@ function About() {
   const { data: info } = useAsync<any>(() => api.info(), []);
   return (
     <Card className="p-8">
-      <div className="font-kufi text-[28px] font-bold text-accent-strong">UniStaff</div>
-      <div className="mb-1 text-[13px] text-muted">Department Administration System · <span dir="ltr">v{info?.version ?? ""}</span></div>
-      <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed">{t("set.aboutText")}</p>
-      <p className="mt-3 text-[12.5px] text-muted">{t("set.licences")}</p>
-      {info && <p className="mt-6 text-[11.5px] text-muted" dir="ltr">Engine: Python {info.python} · {info.platform}</p>}
+      <div className="font-display text-2xl font-bold text-accent-strong">UniStaff</div>
+      <div className="mb-1 text-sm text-muted">Department Administration System · <span dir="ltr">v{info?.version ?? ""}</span></div>
+      <p className="mt-4 max-w-2xl text-sm leading-relaxed">{t("set.aboutText")}</p>
+      <p className="mt-3 text-xs text-muted">{t("set.licences")}</p>
+      {info && <p className="mt-6 text-2xs text-muted" dir="ltr">Engine: Python {info.python} · {info.platform}</p>}
     </Card>
   );
 }

@@ -86,6 +86,7 @@ export function useSortable(onMove: (from: string, to: string) => void, onEnd?: 
     if ((e.target as HTMLElement).closest("input,button:not([data-sort-handle]),select,textarea")) return;
     const x0 = e.clientX, y0 = e.clientY;
     let active = false;
+    let last: string | undefined; // just swapped with: it is still gliding away under the pointer
     const onPM = (ev: PointerEvent) => {
       if (!active) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
@@ -97,7 +98,9 @@ export function useSortable(onMove: (from: string, to: string) => void, onEnd?: 
       }
       const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>(`[data-sort-group="${group}"]`);
       const oid = over?.dataset.sortId;
-      if (oid && oid !== id) move.current(id, oid);
+      if (!oid || oid === last) return;
+      last = oid;
+      if (oid !== id) move.current(id, oid);
     };
     const onPU = () => {
       window.removeEventListener("pointermove", onPM);

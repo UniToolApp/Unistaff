@@ -61,7 +61,7 @@ export default function Reports({ route }: { route: string[] }) {
     else if (p === "kind") el = <Select value={params[p]} onChange={set} clearable placeholder={t("c.all")} options={kindOptions.map((o: string) => ({ value: o, label: to(o) }))} />;
     else if (optionsOf(p)) el = <Select value={params[p]} onChange={set} clearable placeholder={t("c.all")} options={optionsOf(p)!.map((o) => ({ value: o, label: to(o) }))} />;
     else if (p === "department") el = <Select value={params[p]} onChange={set} clearable search placeholder={t("c.all")} options={(lists.department ?? []).map((o) => ({ value: o, label: o }))} />;
-    else el = <input className="h-9 rounded-md border border-border bg-surface px-3 text-[13px]" value={params[p] ?? ""} onChange={(e) => set(e.target.value)} />;
+    else el = <input className="h-9 rounded-md border border-border bg-surface px-3 text-sm" value={params[p] ?? ""} onChange={(e) => set(e.target.value)} />;
     return <Field key={p} label={label} className="w-48">{el}</Field>;
   };
   const optionsOf = (p: string): string[] | undefined => FIXED_OPTIONS[p]
@@ -80,14 +80,14 @@ export default function Reports({ route }: { route: string[] }) {
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <nav className="space-y-5">
           <button onClick={() => navigate("reports", "analytics")}
-            className={cn("flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-[13px] font-semibold transition-colors", name === "analytics" ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}>
+            className={cn("flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm font-semibold transition-colors", name === "analytics" ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}>
             <ChartColumn className="size-4" />{t("an.title")}</button>
           {Object.entries(groups).map(([g, rs]) => (
             <div key={g}>
-              <div className="mb-1.5 px-3 text-[11.5px] font-semibold text-muted">{g === "finance" ? t("group.finance") : t("group.affairs")}</div>
+              <div className="mb-1.5 px-3 text-2xs font-semibold text-muted">{g === "finance" ? t("group.finance") : t("group.affairs")}</div>
               {rs.map((r) => (
                 <button key={r.name} onClick={() => navigate("reports", r.name)}
-                  className={cn("block w-full rounded-md px-3 py-1.5 text-start text-[13px] transition-colors", r.name === name ? "bg-accent-soft font-semibold text-accent-strong" : "hover:bg-surface-2")}>{tr(r.name)}</button>
+                  className={cn("block w-full rounded-md px-3 py-1.5 text-start text-sm transition-colors", r.name === name ? "bg-accent-soft font-semibold text-accent-strong" : "hover:bg-surface-2")}>{tr(r.name)}</button>
               ))}
             </div>
           ))}
@@ -108,13 +108,13 @@ export default function Reports({ route }: { route: string[] }) {
                 <Card className="u-fade overflow-hidden">
                   <div className="flex items-center gap-3 border-b border-border px-5 py-3">
                     <span className="font-semibold">{tr(name!)}</span>
-                    {res.subtitle && <span className="text-[12.5px] text-muted">{res.subtitle}</span>}
-                    <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: res.rows.length })}</span>
+                    {res.subtitle && <span className="text-xs text-muted">{res.subtitle}</span>}
+                    <span className="ms-auto text-xs text-muted">{t("c.records", { n: res.rows.length })}</span>
                   </div>
                   {!res.rows.length ? <EmptyState small title={t("c.noResults")} /> : (
                     <div className="max-h-[max(320px,calc(100*var(--vh)-330px-var(--dock-h)))] overflow-auto">
-                      <table className="w-full text-[13px]">
-                        <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-muted"><tr>
+                      <table className="w-full text-sm">
+                        <thead className="sticky top-0 z-10 bg-surface-2 text-xs text-muted"><tr>
                           <th className="w-10 px-3 py-2 text-start font-semibold">#</th>
                           {res.columns.map((c: string) => <th key={c} className={cn("whitespace-nowrap px-3 py-2 font-semibold", MONEY.has(c) ? "text-end" : "text-start")}>{tr(c)}</th>)}
                         </tr></thead>

@@ -18,7 +18,7 @@ function PageError({ error, onRetry }: { error: Error; onRetry: () => void }) {
     <EmptyState title={t("err.page.title")} text={t("err.page.text")} action={
       <div className="flex flex-col items-center gap-4">
         <Button variant="primary" onClick={onRetry}>{t("a.retry")}</Button>
-        <details className="max-w-lg text-start text-[12px] text-muted"><summary className="cursor-default text-center">{t("c.techDetails")}</summary>
+        <details className="max-w-lg text-start text-xs text-muted"><summary className="cursor-default text-center">{t("c.techDetails")}</summary>
           <pre dir="ltr" className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3">{error.stack || error.message}</pre></details>
       </div>} />
   );

@@ -35,7 +35,7 @@ export function TooltipLayer() {
       const r = el.getBoundingClientRect();
       const tw = tip.offsetWidth, th = tip.offsetHeight;
       let x = (r.left + r.width / 2) / zoom - tw / 2;
-      let y = r.bottom / zoom + 6;
+      let y = r.top < 48 * zoom ? r.bottom / zoom + 8 : r.top / zoom - th - 8;
       const W = window.innerWidth / zoom, H = window.innerHeight / zoom;
       if (y + th > H - 4) y = r.top / zoom - th - 6;
       x = Math.max(4, Math.min(W - tw - 4, x));

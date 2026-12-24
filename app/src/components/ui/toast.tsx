@@ -1,15 +1,17 @@
-import { Check, CircleExclamationPoint, Info, X } from "lucide-react";
+import { Info, TriangleAlert, X } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { topDialog, useTopLayer } from "../../lib/toplayer";
+import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 
 type Kind = "success" | "error" | "info";
-interface T { id: number; kind: Kind; text: string; detail?: string; action?: { label: string; run: () => void }; leaving?: boolean }
+interface T { id: number; kind: Kind; text: string; detail?: string; action?: { label: string; run: () => void }; leaving?: boolean; ms: number }
 interface Ctx { show: (kind: Kind, text: string, opts?: { action?: T["action"]; detail?: string }) => void; success: (t: string, o?: { action?: T["action"] }) => void;
   error: (t: string, detail?: string) => void; info: (t: string, o?: { action?: T["action"] }) => void }
 const C = createContext<Ctx>(null!);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [items, setItems] = useState<T[]>([]);
   const seq = useRef(0);
   const dismiss = useCallback((id: number) => {
@@ -18,8 +20,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   const show = useCallback((kind: Kind, text: string, opts: { action?: T["action"]; detail?: string } = {}) => {
     const id = ++seq.current;
-    setItems((l) => [...l.slice(-4), { id, kind, text, ...opts }]);
-    setTimeout(() => dismiss(id), kind === "error" ? 7000 : opts.action ? 6000 : 3500);
+    const ms = kind === "error" ? 7000 : opts.action ? 6000 : 3500;
+    setItems((l) => [...l.slice(-4), { id, kind, text, ms, ...opts }]);
+    setTimeout(() => dismiss(id), ms);
   }, [dismiss]);
   // one stable object: showing a message must not re-render every page and form that can show one
   const value = useMemo<Ctx>(() => ({
@@ -37,21 +40,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className={cn("u-layer pointer-events-none fixed z-[9000] w-[380px] max-w-[calc(92*var(--vw))] flex-col gap-2 [&:popover-open]:flex", topDialog() ? "start-5" : "end-5")}
         style={{ bottom: "calc(var(--dock-h) + 20px)" }} role="status" aria-live="polite">
         {items.map((x) => (
-          <div key={x.id} className={cn("pointer-events-auto flex items-start gap-3 rounded-lg border border-border bg-surface p-3 shadow-xl",
-            x.leaving ? "u-toast-out" : "u-toast-in")}>
-            <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full [&_svg]:size-3.5",
-              x.kind === "success" ? "bg-success-soft text-success" : x.kind === "error" ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent-strong")}>
-              {x.kind === "success" ? <Check strokeWidth={3} /> : x.kind === "error" ? <CircleExclamationPoint /> : <Info />}
-            </span>
+          <div key={x.id} className={cn("pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-lg border bg-surface px-3.5 py-3 text-sm text-fg shadow-lg",
+            x.leaving ? "u-toast-out" : "u-toast-in", x.kind === "error" ? "border-danger/30" : "border-border")}>
+            {x.kind === "error" ? <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" /> : x.kind === "info" ? <Info className="mt-0.5 size-4 shrink-0 text-accent" /> : <DrawnCheck />}
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] leading-5">{x.text}</div>
-              {x.detail && <details className="mt-1 text-[11.5px] text-muted"><summary className="cursor-default">…</summary><pre className="whitespace-pre-wrap break-all" dir="ltr">{x.detail}</pre></details>}
+              {x.text}
+              {x.detail && <details className="mt-1 text-xs text-muted"><summary className="cursor-default">…</summary><pre className="whitespace-pre-wrap break-all" dir="ltr">{x.detail}</pre></details>}
             </div>
             {x.action && (
-              <button className="u-press rounded px-2 py-0.5 text-[13px] font-semibold text-accent hover:bg-accent-soft"
+              <button type="button" className="u-press -my-1 rounded-md px-2 py-1 text-xs font-semibold text-accent-strong hover:bg-accent-soft"
                 onClick={() => { x.action!.run(); dismiss(x.id); }}>{x.action.label}</button>
             )}
-            <button aria-label="close" className="text-muted hover:text-fg [&_svg]:size-4" onClick={() => dismiss(x.id)}><X /></button>
+            <button type="button" aria-label={t("a.close")} className="-m-1 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => dismiss(x.id)}><X className="size-3.5" /></button>
+            {/* time left */}
+            <span aria-hidden className="u-timeleft absolute inset-x-0 bottom-0 h-[2px] origin-left bg-accent/40 rtl:origin-right" style={{ animationDuration: `${x.ms}ms` }} />
           </div>
         ))}
       </div>
@@ -59,3 +61,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 export const useToast = () => useContext(C);
+
+/** Success mark that draws itself: every finished operation ends with it. */
+function DrawnCheck() {
+  return (
+    <svg viewBox="0 0 20 20" className="mt-0.5 size-[18px] shrink-0" aria-hidden>
+      <circle cx="10" cy="10" r="8.5" fill="var(--success-soft)" stroke="var(--success)" strokeWidth="1.6" className="u-draw" style={{ ["--len" as string]: 54, transform: "rotate(-90deg)", transformOrigin: "10px 10px" }} />
+      <path d="M6 10.4 L8.8 13 L14 7.4" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="u-draw" style={{ ["--len" as string]: 13, animationDelay: "280ms" }} />
+    </svg>
+  );
+}

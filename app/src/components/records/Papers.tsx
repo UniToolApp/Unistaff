@@ -40,10 +40,10 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-2 p-3.5">
-        <span className="me-1 text-[12.5px] text-muted">{t("pap.checklist")}</span>
+        <span className="me-1 text-xs text-muted">{t("pap.checklist")}</span>
         {[...new Set([...ESSENTIAL, ...(lists.paper_type ?? [])])].map((k) => (
           <button key={k} disabled={have.has(k) || !writable} onClick={() => setForm({ employee_id: employeeId, paper_type: k })}
-            className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px]",
+            className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs",
               have.has(k) ? "border-transparent bg-success-soft text-success" : "border-dashed border-border-strong text-muted hover:border-accent hover:text-accent")}>
             {have.has(k) ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}{to(k)}
           </button>
@@ -63,10 +63,10 @@ export function Papers({ employeeId, employeeName, onChanged }: { employeeId: nu
                 <div className="flex items-start gap-3 border-b border-border px-5 py-3.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="truncate text-[14.5px] font-semibold">{to(r.paper_type)}</h3>
-                      {r.paper_no && <span className="tabular text-[12.5px] text-muted" dir="ltr">#{r.paper_no}</span>}
+                      <h3 className="truncate text-base font-semibold">{to(r.paper_type)}</h3>
+                      {r.paper_no && <span className="tabular text-xs text-muted" dir="ltr">#{r.paper_no}</span>}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                       {r.issuer && <span>{r.issuer}</span>}
                       {r.issue_date && <span>{t("pap.issued")} {fmtDate(r.issue_date, lang)}</span>}
                       {r.expiry_date && (expired

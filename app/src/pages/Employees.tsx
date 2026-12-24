@@ -57,11 +57,11 @@ function RecordTabs({ tabs, active, onClose, onReorder }: { tabs: { id: number; 
   const close = (id: number) => { setClosing(id); setTimeout(() => { setClosing(null); onClose(id); if (id === active) navigate("employees"); }, 200); };
   return (
     <div ref={ref} role="tablist" className="relative mb-5 flex items-end gap-1 overflow-x-auto border-b border-border">
-      <a href="#/employees" role="tab" aria-selected={active === null} className={cn("shrink-0 px-3 pb-2 pt-1 text-[13px]", active === null ? "font-semibold" : "text-muted hover:text-fg")}>{t("emp.title")}</a>
+      <a href="#/employees" role="tab" aria-selected={active === null} className={cn("shrink-0 px-3 pb-2 pt-1 text-sm", active === null ? "font-semibold" : "text-muted hover:text-fg")}>{t("emp.title")}</a>
       {tabs.map((x) => (
         <div key={x.id} role="tab" aria-selected={x.id === active} data-sort-id={x.id} data-sort-group="emp-tabs" onPointerDown={sort.start(String(x.id), "emp-tabs")}
           onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); close(x.id); } }}
-          className={cn("group flex max-w-[200px] shrink-0 items-center gap-1.5 overflow-hidden rounded-t-md pb-2 pe-1.5 ps-3 pt-1 text-[13px] transition-[max-width,opacity] duration-200",
+          className={cn("group flex max-w-[200px] shrink-0 items-center gap-1.5 overflow-hidden rounded-t-md pb-2 pe-1.5 ps-3 pt-1 text-sm transition-[max-width,opacity] duration-200",
             x.id === active ? "font-semibold" : "text-muted hover:bg-surface-2/60 hover:text-fg", closing === x.id && "max-w-0 opacity-0")}>
           <a href={`#/employees/${x.id}`} className="truncate">{x.name}</a>
           <button type="button" aria-label={t("a.close")} onClick={() => close(x.id)} className="grid size-5 place-items-center rounded text-muted opacity-60 hover:bg-surface-2 hover:opacity-100"><X className="size-3" /></button>
@@ -132,13 +132,13 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
     ...(can("finance", "write") ? ["payroll_items", "advances"] : [])];
   const ArrowBack = lang === "ar" ? ArrowRight : ArrowLeft;
   const info = (k: string) => (
-    <div key={k} className="min-w-0"><div className="text-[11.5px] text-muted">{tf(k)}</div>
-      <div className="truncate text-[13.5px]"><Cell f={schema.employees?.fields.find((f) => f.key === k)} row={e} k={k} /></div></div>
+    <div key={k} className="min-w-0"><div className="text-2xs text-muted">{tf(k)}</div>
+      <div className="truncate text-sm"><Cell f={schema.employees?.fields.find((f) => f.key === k)} row={e} k={k} /></div></div>
   );
   return (
     <>
       {e.deleted_at && (
-        <div className="mb-5 flex items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-[13px] text-danger"><Trash className="size-4" /><span className="flex-1">{t("emp.file.deleted")}</span>
+        <div className="mb-5 flex items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-danger"><Trash className="size-4" /><span className="flex-1">{t("emp.file.deleted")}</span>
           {writable && <Button size="sm" onClick={async () => { try { await api.restore("employees", [id]); reload(); } catch (er) { toast.error(errorText(t, er)); } }}>{t("a.restore")}</Button>}</div>
       )}
       <div className="mb-6 flex flex-wrap items-start gap-4 border-b border-border pb-5">
@@ -152,8 +152,8 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
           ...(p.photo ? ["sep" as const, { label: t("emp.photo.remove"), icon: Trash, danger: true, run: async () => { try { await call("employees.removePhoto", { id }); reload(); } catch (er) { toast.error(errorText(t, er)); } } }] : []),
         ])} />
         <div className="min-w-0 flex-1">
-          <h1 className="font-kufi text-[22px] font-bold leading-snug">{e.full_name}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          <h1 className="font-display text-2xl font-bold leading-snug">{e.full_name}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>{e.job_title}</span>·<span>{to(e.degree)}{e.specialization ? ` — ${e.specialization}` : ""}</span>
             {e.emp_no && <><span>·</span><span dir="ltr">#{e.emp_no}</span></>}
             <Badge tone={toneOf(e.status)} dot>{to(e.status)}</Badge>
@@ -196,12 +196,12 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
                   const pct = b.entitled ? Math.min(100, ((b.used + b.pending) / b.entitled) * 100) : 0;
                   return (
                     <div key={k}>
-                      <div className="mb-1 flex justify-between text-[12.5px]"><span>{to(k)}</span><span className="tabular text-muted">{b.remaining} / {b.entitled}</span></div>
+                      <div className="mb-1 flex justify-between text-xs"><span>{to(k)}</span><span className="tabular text-muted">{b.remaining} / {b.entitled}</span></div>
                       <div className="h-2 overflow-hidden rounded-full bg-surface-2"><div className={cn("u-grow-x h-full rounded-full", pct >= 100 ? "bg-danger" : "bg-accent")} style={{ width: `${pct}%` }} /></div>
                     </div>
                   );
                 })}
-                <div className="flex justify-between border-t border-border pt-2 text-[12.5px] text-muted"><span>{to("unpaid")}</span><span className="tabular">{t("lv.days", { n: p.leave.unpaid.used })}</span></div>
+                <div className="flex justify-between border-t border-border pt-2 text-xs text-muted"><span>{to("unpaid")}</span><span className="tabular">{t("lv.days", { n: p.leave.unpaid.used })}</span></div>
               </div>
             </Card>
             {p.salary && (
@@ -210,9 +210,9 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
                 <div className="space-y-3 p-5">
                   {p.salary.map((ln: any) => (
                     <div key={ln.shift} className="rounded-lg bg-surface-2 p-3">
-                      <div className="mb-1 flex items-center gap-2 text-[12.5px] text-muted">{ln.shift === "evening" ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")}</div>
-                      <div className="flex items-baseline justify-between"><span className="text-[12px] text-muted">{tf("net")}</span><span className="tabular text-[20px] font-bold" dir="ltr">{fmtNum(ln.net)}</span></div>
-                      <div className="mt-1 grid grid-cols-3 gap-2 text-[11.5px] text-muted"><span>{tf("nominal")}: <b className="tabular text-fg">{fmtNum(ln.nominal)}</b></span>
+                      <div className="mb-1 flex items-center gap-2 text-xs text-muted">{ln.shift === "evening" ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")}</div>
+                      <div className="flex items-baseline justify-between"><span className="text-xs text-muted">{tf("net")}</span><span className="tabular text-xl font-bold" dir="ltr">{fmtNum(ln.net)}</span></div>
+                      <div className="mt-1 grid grid-cols-3 gap-2 text-2xs text-muted"><span>{tf("nominal")}: <b className="tabular text-fg">{fmtNum(ln.nominal)}</b></span>
                         <span>{tf("allowances")}: <b className="tabular text-fg">{fmtNum(ln.allowances)}</b></span><span>{tf("deductions")}: <b className="tabular text-fg">{fmtNum(ln.deductions)}</b></span></div>
                     </div>
                   ))}
@@ -230,7 +230,7 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
               {schema.employees?.fields.filter((f) => visible(f, e, schema.employees) && f.key !== "notes").map((f) => info(f.key))}
             </div>
-            {e.notes && <div className="mt-5 border-t border-border pt-4 text-[13px]"><div className="text-[11.5px] text-muted">{tf("notes")}</div><p className="whitespace-pre-wrap">{e.notes}</p></div>}
+            {e.notes && <div className="mt-5 border-t border-border pt-4 text-sm"><div className="text-2xs text-muted">{tf("notes")}</div><p className="whitespace-pre-wrap">{e.notes}</p></div>}
           </Card>
         )}
         {tab === "papers" && <Papers employeeId={id} employeeName={e.full_name} onChanged={reload} />}
@@ -239,7 +239,7 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
             <Card><Timeline items={p.timeline} onPapers={() => setTab("papers")} /></Card>
             {["documents", "leaves", "recognition", "promotions", "assignments", "training", "transfers", "attendance"].filter((k) => p.counts[k]).map((k) => (
               <div key={k}>
-                <h3 className="mb-2 text-[14.5px] font-semibold">{tk(k)}</h3>
+                <h3 className="mb-2 text-base font-semibold">{tk(k)}</h3>
                 <KindView kind={k} employeeId={id} compact onChanged={reload} />
               </div>
             ))}
@@ -250,8 +250,8 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
             {can("finance", "write") && (
               <Card className="flex flex-wrap items-center gap-4 p-4 xl:col-span-2">
                 {(p.salary ?? []).map((ln: any) => (
-                  <div key={ln.shift} className="min-w-40"><div className="text-[12px] text-muted">{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")} · {tf("net")}</div>
-                    <div className="tabular text-[20px] font-bold">{fmtNum(ln.net)}</div></div>
+                  <div key={ln.shift} className="min-w-40"><div className="text-xs text-muted">{t(ln.shift === "evening" ? "pay.evening" : "pay.morning")} · {tf("net")}</div>
+                    <div className="tabular text-xl font-bold">{fmtNum(ln.net)}</div></div>
                 ))}
                 <span className="flex-1" />
                 <Button variant="primary" onClick={() => setSal(true)}><Pencil />{t("sal.edit")}</Button>
@@ -259,25 +259,25 @@ function EmployeeFile({ id, onName, onMissing }: { id: number; onName: (n: strin
             )}
             <Card><CardHeader title={t("emp.file.payHistory")} />
               <div className="max-h-96 overflow-y-auto">
-                <table className="w-full text-[13px]"><thead className="sticky top-0 bg-surface-2 text-[12px] text-muted"><tr>
+                <table className="w-full text-sm"><thead className="sticky top-0 bg-surface-2 text-xs text-muted"><tr>
                   {["month", "shift", "gross", "deductions", "net"].map((k) => <th key={k} className="px-4 py-2 text-start font-semibold">{k === "month" ? t("c.month") : tf(k)}</th>)}</tr></thead>
                   <tbody>{p.payrollHistory.map((r: any, i: number) => (
                     <tr key={i} className="border-t border-border"><td className="px-4 py-2">{fmtMonth(r.month, lang)}</td><td className="px-4 py-2">{to(r.shift)}</td>
                       <td className="px-4 py-2 tabular">{fmtNum(r.gross)}</td><td className="px-4 py-2 tabular">{fmtNum(r.deductions)}</td>
                       <td className="px-4 py-2 font-semibold tabular">{fmtNum(r.net)}</td></tr>))}</tbody></table>
-                {!p.payrollHistory.length && <div className="py-6 text-center text-[12.5px] text-muted">{t("c.noResults")}</div>}
+                {!p.payrollHistory.length && <div className="py-6 text-center text-xs text-muted">{t("c.noResults")}</div>}
               </div>
             </Card>
             <Card><CardHeader title={t("emp.file.history")} />
               <ul className="max-h-96 divide-y divide-border overflow-y-auto">
                 {p.salaryLog.map((r: any) => (
-                  <li key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]"><span className="w-28 shrink-0 text-[12px] text-muted">{fmtDate(r.ts, lang)}</span>
+                  <li key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-sm"><span className="w-28 shrink-0 text-xs text-muted">{fmtDate(r.ts, lang)}</span>
                     <span className="flex-1">{tf(r.field)}</span><span className="tabular text-muted" dir="ltr">{logVal(r.field, r.old_value, to)} → <b className="text-fg">{logVal(r.field, r.new_value, to)}</b></span></li>))}
-                {!p.salaryLog.length && <li className="py-6 text-center text-[12.5px] text-muted">{t("c.noResults")}</li>}
+                {!p.salaryLog.length && <li className="py-6 text-center text-xs text-muted">{t("c.noResults")}</li>}
               </ul>
             </Card>
-            <div className="xl:col-span-2"><h3 className="mb-2 text-[14.5px] font-semibold">{tk("payroll_items")}</h3><KindView kind="payroll_items" employeeId={id} compact onChanged={reload} /></div>
-            <div className="xl:col-span-2"><h3 className="mb-2 text-[14.5px] font-semibold">{tk("advances")}</h3><KindView kind="advances" employeeId={id} compact onChanged={reload} /></div>
+            <div className="xl:col-span-2"><h3 className="mb-2 text-base font-semibold">{tk("payroll_items")}</h3><KindView kind="payroll_items" employeeId={id} compact onChanged={reload} /></div>
+            <div className="xl:col-span-2"><h3 className="mb-2 text-base font-semibold">{tk("advances")}</h3><KindView kind="advances" employeeId={id} compact onChanged={reload} /></div>
           </div>
         )}
       </div>
@@ -295,7 +295,7 @@ function Avatar({ photo, name, writable, onMenu }: { photo?: string | null; name
   const { t } = useI18n();
   const body = photo
     ? <img src={photo} alt="" className="size-full object-cover" draggable={false} />
-    : <span className="font-kufi text-[24px] font-bold text-accent-strong">{name?.[0]}</span>;
+    : <span className="font-display text-2xl font-bold text-accent-strong">{name?.[0]}</span>;
   if (!writable) return <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent-soft">{body}</div>;
   return (
     <button onClick={onMenu} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }} title={t("emp.photo.change")} aria-label={t("emp.photo.change")}
@@ -310,26 +310,26 @@ function Big({ label, value, tone, sub }: { label: string; value: React.ReactNod
   const { t } = useI18n();
   return (
     <div>
-      <div className="text-[11.5px] text-muted">{label}</div>
-      <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold tabular">{value}
+      <div className="text-2xs text-muted">{label}</div>
+      <div className="flex flex-wrap items-center gap-2 text-base font-semibold tabular">{value}
         {tone && ["due", "soon"].includes(tone) && <Badge tone={tone === "due" ? "danger" : "warning"}>{t(`car.status.${tone}` as Key)}</Badge>}</div>
-      {sub && <div className="text-[11px] text-muted">{sub}</div>}
+      {sub && <div className="text-2xs text-muted">{sub}</div>}
     </div>
   );
 }
 
 function Timeline({ items, onPapers }: { items: any[]; onPapers?: () => void }) {
   const { tk, to, lang, t } = useI18n();
-  if (!items.length) return <div className="py-8 text-center text-[12.5px] text-muted">{t("c.noResults")}</div>;
+  if (!items.length) return <div className="py-8 text-center text-xs text-muted">{t("c.noResults")}</div>;
   return (
     <ol className="u-stagger relative px-5 py-4">
       {items.map((it) => (
         <li key={it.kind + it.id} className="relative flex gap-4 pb-4 ps-5 before:absolute before:inset-y-0 before:start-[5px] before:w-px before:bg-border last:pb-0 last:before:hidden">
           <span className="absolute start-0 top-1.5 size-[11px] rounded-full border-2 border-accent bg-surface" />
-          <span className="w-28 shrink-0 text-[12px] tabular text-muted">{it.date ? fmtDate(it.date, lang) : "—"}</span>
+          <span className="w-28 shrink-0 text-xs tabular text-muted">{it.date ? fmtDate(it.date, lang) : "—"}</span>
           <a href={it.kind === "personal_docs" ? undefined : recordHref(it.kind, it.id)} onClick={it.kind === "personal_docs" ? onPapers : undefined} className="min-w-0 flex-1 hover:text-accent">
-            <span className="me-2 text-[12px] text-muted">{tk(it.kind)}</span>
-            <span className="text-[13px]">{to(it.title) || to(it.type)}</span>
+            <span className="me-2 text-xs text-muted">{tk(it.kind)}</span>
+            <span className="text-sm">{to(it.title) || to(it.type)}</span>
           </a>
           {it.type && it.type !== it.title && <Badge tone={toneOf(it.type)}>{to(it.type)}</Badge>}
           {it.status && <Badge tone={toneOf(it.status)} dot>{to(it.status)}</Badge>}
@@ -366,18 +366,18 @@ function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
       footer={<><Button onClick={onClose}>{t("a.cancel")}</Button>{prev && <Button variant="primary" loading={busy} disabled={!prev.ok} onClick={commit}>{t("a.import")}</Button>}</>}>
       {!prev ? (
         <div className="text-center">
-          <p className="mb-5 text-[13px] text-muted">{t("emp.import.text")}</p>
+          <p className="mb-5 text-sm text-muted">{t("emp.import.text")}</p>
           <Button variant="subtle" size="lg" loading={busy} onClick={async () => load(await pickFiles({ multiple: false, extensions: ["xlsx", "xls", "csv"] }))}><Upload />{t("emp.import.choose")}</Button>
-          <div className="mt-4 text-[12px] text-muted">{t("c.dropFiles")}</div>
+          <div className="mt-4 text-xs text-muted">{t("c.dropFiles")}</div>
         </div>
       ) : (
         <>
           <div className="mb-3 flex items-center gap-4">
-            <span className="text-[13px] font-medium">{t("emp.import.ready", { ok: prev.ok, total: prev.total })}</span>
+            <span className="text-sm font-medium">{t("emp.import.ready", { ok: prev.ok, total: prev.total })}</span>
             <Checkbox checked={skip} onChange={setSkip} label={t("emp.import.skipDup")} />
           </div>
           <div className="max-h-[calc(50*var(--vh))] overflow-auto rounded-lg border border-border">
-            <table className="w-full text-[12.5px]"><thead className="sticky top-0 bg-surface-2"><tr><th className="px-3 py-2 text-start">#</th>
+            <table className="w-full text-xs"><thead className="sticky top-0 bg-surface-2"><tr><th className="px-3 py-2 text-start">#</th>
               {prev.columns.map((c: string) => <th key={c} className="whitespace-nowrap px-3 py-2 text-start font-semibold text-muted">{tf(c)}</th>)}<th /></tr></thead>
               <tbody>{prev.rows.map((r: any) => (
                 <tr key={r.line} className={cn("border-t border-border", r.error && "bg-danger-soft/50")}>

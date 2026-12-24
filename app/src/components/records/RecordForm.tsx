@@ -159,7 +159,7 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
           {kind.name === "employees" ? (
             EMP_SECTIONS.map((s) => (
               <section key={s.title} className="mb-5">
-                <h4 className="mb-3 border-b border-border pb-1.5 text-[12px] font-semibold text-muted">{t(s.title)}</h4>
+                <h4 className="mb-3 border-b border-border pb-1.5 text-xs font-semibold text-muted">{t(s.title)}</h4>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{s.keys.map((k) => fields.find((f) => f.key === k)).filter(Boolean).map((f) => fieldEl(f!))}</div>
               </section>
             ))
@@ -179,12 +179,12 @@ export function RecordForm({ kind, open, initial, onClose, onSaved, title }: {
       )}
       {kind.name === "documents" && initial?.linked?.length > 0 && (
         <section className="mt-6">
-          <h4 className="mb-2 text-[13px] font-semibold">{t("c.linked")}</h4>
+          <h4 className="mb-2 text-sm font-semibold">{t("c.linked")}</h4>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {initial.linked.map((l: any) => (
-              <li key={l.kind + l.id}><a href={recordHref(l.kind, l.id, l.employee_id)} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-surface-2">
-                <span className="text-[12px] text-muted">{tk(l.kind)}</span><span className="min-w-0 flex-1 truncate">{to(l.title)}</span>
-                <span className="text-[12px] tabular text-muted">{fmtDate(l.date, lang)}</span></a></li>
+              <li key={l.kind + l.id}><a href={recordHref(l.kind, l.id, l.employee_id)} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-surface-2">
+                <span className="text-xs text-muted">{tk(l.kind)}</span><span className="min-w-0 flex-1 truncate">{to(l.title)}</span>
+                <span className="text-xs tabular text-muted">{fmtDate(l.date, lang)}</span></a></li>
             ))}
           </ul>
         </section>
@@ -219,13 +219,13 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
   return (
     <div>
       <div className="mb-2 flex items-center gap-1">
-        {!bare && <><Paperclip className="me-1 size-4 text-muted" /><span className="flex-1 text-[13px] font-semibold">{t("c.files")}</span></>}
+        {!bare && <><Paperclip className="me-1 size-4 text-muted" /><span className="flex-1 text-sm font-semibold">{t("c.files")}</span></>}
         {bare && <span className="flex-1" />}
         {writable && <Button size="sm" variant="ghost" onClick={() => setScan(true)}><ScanLine />{t("scan.button")}</Button>}
         {writable && <Button size="sm" variant="ghost" onClick={async () => add(await pickFiles({ extensions: ["pdf", "png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp", "doc", "docx", "xls", "xlsx"] }))}><Upload />{t("a.attach")}</Button>}
       </div>
       {all.length === 0 ? (
-        <div className={cn("rounded-lg border border-dashed border-border-strong/70 text-center text-[12.5px] text-muted", compact ? "py-3" : "py-5")}>
+        <div className={cn("rounded-lg border border-dashed border-border-strong/70 text-center text-xs text-muted", compact ? "py-3" : "py-5")}>
           {writable ? t("c.dropFiles") : t("c.noFiles")}
         </div>
       ) : (
@@ -236,8 +236,8 @@ export function Attachments({ entity, entityId, queued, setQueued, writable, com
               <div key={f.id} className="group flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2">
                 {img ? <FileImage className="size-5 shrink-0 text-accent" /> : <FileText className="size-5 shrink-0 text-danger" />}
                 <button className="min-w-0 flex-1 text-start" disabled={!f.saved} onClick={() => void openAttachment(f.id)}>
-                  <span className="block truncate text-[13px] hover:text-accent" dir="auto">{f.file_name}</span>
-                  {f.saved && <span className="text-[11px] text-muted" dir="ltr">{fmtBytes(f.size)}</span>}
+                  <span className="block truncate text-sm hover:text-accent" dir="auto">{f.file_name}</span>
+                  {f.saved && <span className="text-2xs text-muted" dir="ltr">{fmtBytes(f.size)}</span>}
                 </button>
                 {writable && (
                   <button aria-label={t("a.remove")} title={t("a.remove")} className="text-muted opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
@@ -271,16 +271,16 @@ function PaperDrafts({ drafts, setDrafts, editing, employeeName }: { drafts: Pap
   const current = drafts.find((d) => d.key === scanFor);
   return (
     <section className="mb-5">
-      <h4 className="mb-1.5 border-b border-border pb-1.5 text-[12px] font-semibold text-muted">{t(editing ? "pap.formAddMore" : "pap.formTitle")}</h4>
-      <p className="mb-3 text-[12px] text-muted">{t("pap.formHint")}</p>
+      <h4 className="mb-1.5 border-b border-border pb-1.5 text-xs font-semibold text-muted">{t(editing ? "pap.formAddMore" : "pap.formTitle")}</h4>
+      <p className="mb-3 text-xs text-muted">{t("pap.formHint")}</p>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {quick.map((n) => (
           <button key={n} type="button" onClick={() => add(n)}
-            className="u-press inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 text-[12px] text-muted hover:border-accent hover:text-accent">
+            className="u-press inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 text-xs text-muted hover:border-accent hover:text-accent">
             <Plus className="size-3" />{QUICK_PAPERS.includes(n) ? to(n) : n}
           </button>
         ))}
-        <button type="button" onClick={() => add()} className="u-press inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-3 text-[12px] font-medium text-accent-strong">
+        <button type="button" onClick={() => add()} className="u-press inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-3 text-xs font-medium text-accent-strong">
           <Plus className="size-3" />{t("pap.newNamed")}
         </button>
       </div>
@@ -291,12 +291,12 @@ function PaperDrafts({ drafts, setDrafts, editing, employeeName }: { drafts: Pap
               <div className="w-60 min-w-0"><Combo value={d.name} onChange={(v) => patch(d.key, { name: v })} suggestions={saved} builtIn={QUICK_PAPERS} placeholder={t("pap.namePh")} /></div>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                 {d.files.map((f, i) => (
-                  <span key={i} className="inline-flex max-w-[220px] items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[12px]">
+                  <span key={i} className="inline-flex max-w-[220px] items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs">
                     <FileText className="size-3.5 shrink-0 text-danger" /><span className="truncate" dir="auto">{f.name}</span>
                     <button type="button" aria-label={t("a.remove")} className="text-muted hover:text-danger" onClick={() => patch(d.key, { files: d.files.filter((_, j) => j !== i) })}><X className="size-3" /></button>
                   </span>
                 ))}
-                {!d.files.length && <span className="text-[12px] text-muted">{t("pap.noFileYet")}</span>}
+                {!d.files.length && <span className="text-xs text-muted">{t("pap.noFileYet")}</span>}
               </div>
               <Button size="sm" variant="ghost" type="button" onClick={() => setScanFor(d.key)}><ScanLine />{t("scan.button")}</Button>
               <Button size="sm" variant="ghost" type="button" onClick={async () => {
