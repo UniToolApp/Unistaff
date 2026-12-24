@@ -42,18 +42,17 @@ export function DatePicker({ value, onChange, invalid, disabled, placeholder, cl
     <>
       <button ref={btn} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} aria-invalid={invalid || undefined}
         onClick={() => { setView({ y: base.getFullYear(), m: base.getMonth() }); setTyped(value ?? ""); setOpen((o) => !o); }}
-        className={cn("flex w-full items-center gap-2 rounded-md border border-border-strong/80 bg-surface px-3 text-start outline-none transition-[border-color,box-shadow]",
-          "focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60 aria-[invalid=true]:border-danger",
-          size === "sm" ? "h-8 text-[13px]" : "h-9 text-[13.5px]", open && "border-accent ring-2 ring-accent/40", className)}>
-        <CalendarDays className="size-4 shrink-0 text-muted" />
-        <span className={cn("min-w-0 flex-1 truncate tabular", !value && "text-muted/80")}>{value ? fmtDate(value, lang) : placeholder ?? "—"}</span>
+        className={cn("inline-flex items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-3 text-start text-fg transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 aria-[invalid=true]:border-danger", "w-full",
+          size === "sm" ? "h-8 text-sm" : "h-9 text-sm", open && "border-accent ring-2 ring-ring/30", className)}>
+        <span className={cn("min-w-0 flex-1 truncate tabular", !value && "text-muted")}>{value ? (size === "sm" ? fmtDate(value, lang) : new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(base)) : placeholder ?? "—"}</span>
         {value && !disabled && <span role="button" aria-label={t("a.clear")} onClick={(e) => { e.stopPropagation(); onChange(null); }} className="text-muted hover:text-fg"><X className="size-3.5" /></span>}
+        <CalendarDays className="size-4 shrink-0 text-muted" />
       </button>
-      <Popover anchor={btn} open={open} onClose={() => setOpen(false)} minWidth={272} className="p-3">
+      <Popover anchor={btn} open={open} onClose={() => setOpen(false)} minWidth={280} className="rounded-xl p-3">
         <div className="mb-2 flex items-center gap-0.5">
           <button type="button" className={NAV} onClick={() => move(-12)} aria-label={t("cal.prevYear")} title={t("cal.prevYear")}>{rtl ? <ChevronsRight /> : <ChevronsLeft />}</button>
           <button type="button" className={NAV} onClick={() => move(-1)} aria-label={t("cal.prevMonth")}>{rtl ? <ChevronRight /> : <ChevronLeft />}</button>
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-[13px] font-semibold" aria-live="polite">
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm font-semibold" aria-live="polite">
             <span className="truncate">{monthName}</span>
             <input type="number" dir="ltr" aria-label={t("c.year")} value={view.y || ""} min={1900} max={2100}
               onChange={(e) => { const y = Number(e.target.value); setView((v) => ({ ...v, y })); }}
@@ -63,13 +62,13 @@ export function DatePicker({ value, onChange, invalid, disabled, placeholder, cl
           <button type="button" className={NAV} onClick={() => move(12)} aria-label={t("cal.nextYear")} title={t("cal.nextYear")}>{rtl ? <ChevronsLeft /> : <ChevronsRight />}</button>
         </div>
         <div className="grid grid-cols-7 gap-0.5 text-center">
-          {wd.map((w, i) => <div key={i} className="pb-1 text-[11px] text-muted">{w}</div>)}
+          {wd.map((w, i) => <div key={i} className="py-1 text-2xs font-medium text-muted">{w}</div>)}
           {days.map((d, i) => {
             if (!d) return <div key={i} />;
             const v = isoDate(d);
             return (
               <button key={i} type="button" aria-current={v === td ? "date" : undefined} aria-pressed={v === value} onClick={() => pick(v)}
-                className={cn("u-press h-8 rounded-md text-[12.5px] tabular", v === value ? "bg-accent font-semibold text-accent-fg" : v === td ? "font-semibold text-accent ring-1 ring-accent/40" : "hover:bg-surface-2")}>
+                className={cn("tabular h-8 rounded-md text-xs transition-colors hover:bg-surface-2", v === td && "font-bold text-accent-strong", v === value && "bg-accent text-accent-fg hover:bg-accent-hover")}>
                 {d.getDate()}
               </button>
             );
@@ -79,8 +78,8 @@ export function DatePicker({ value, onChange, invalid, disabled, placeholder, cl
           <input dir="ltr" value={typed} placeholder="YYYY-MM-DD" aria-invalid={(!!typed && !readTyped(typed)) || undefined}
             onChange={(e) => { setTyped(e.target.value); const v = readTyped(e.target.value); if (v) { onChange(v); setView({ y: Number(v.slice(0, 4)), m: Number(v.slice(5, 7)) - 1 }); } }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const v = readTyped(typed); if (v) pick(v); } }}
-            className="h-7 min-w-0 flex-1 rounded-md border border-border-strong/80 aria-[invalid=true]:border-danger bg-surface px-2 text-[12.5px] tabular outline-none focus:border-accent" />
-          <button type="button" className="u-press h-7 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent-strong" onClick={() => pick(td)}>{t("c.today")}</button>
+            className="h-7 min-w-0 flex-1 rounded-md border border-border-strong aria-[invalid=true]:border-danger bg-surface px-2 text-xs tabular outline-none focus:border-accent" />
+          <button type="button" className="rounded-md px-2 py-1 text-xs font-medium text-accent-strong hover:bg-accent-soft" onClick={() => pick(td)}>{t("c.today")}</button>
         </div>
       </Popover>
     </>
@@ -97,15 +96,15 @@ export function MonthPicker({ value, onChange, className, size = "md" }: { value
   return (
     <>
       <button ref={btn} type="button" onClick={() => { setYear(Number((value || today()).slice(0, 4))); setOpen((o) => !o); }}
-        className={cn("flex items-center gap-2 rounded-md border border-border-strong/80 bg-surface px-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-          size === "sm" ? "h-8 text-[13px]" : "h-9 text-[13.5px]", open && "border-accent ring-2 ring-accent/40", className)}>
-        <CalendarDays className="size-4 text-muted" />
+        className={cn("inline-flex items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-3 text-start text-fg transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 aria-[invalid=true]:border-danger",
+          size === "sm" ? "h-8 text-sm" : "h-9 text-sm", open && "border-accent ring-2 ring-ring/30", className)}>
         <span className="min-w-0 flex-1 truncate">{value ? fmtMonth(value, lang) : "—"}</span>
+        <CalendarDays className="size-4 shrink-0 text-muted" />
       </button>
-      <Popover anchor={btn} open={open} onClose={() => setOpen(false)} minWidth={250} className="p-3">
+      <Popover anchor={btn} open={open} onClose={() => setOpen(false)} minWidth={250} className="rounded-xl p-3">
         <div className="mb-2 flex items-center">
           <button type="button" className="u-press grid size-7 place-items-center rounded-md hover:bg-surface-2" onClick={() => setYear((y) => y - 1)} aria-label={t("cal.prevYear")}>{rtl ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}</button>
-          <div className="flex-1 text-center text-[13px] font-semibold tabular">{year}</div>
+          <div className="flex-1 text-center text-sm font-semibold tabular">{year}</div>
           <button type="button" className="u-press grid size-7 place-items-center rounded-md hover:bg-surface-2" onClick={() => setYear((y) => y + 1)} aria-label={t("cal.nextYear")}>{rtl ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}</button>
         </div>
         <div className="grid grid-cols-3 gap-1">
@@ -113,7 +112,7 @@ export function MonthPicker({ value, onChange, className, size = "md" }: { value
             const v = `${year}-${String(m + 1).padStart(2, "0")}`;
             return (
               <button key={m} type="button" onClick={() => { onChange(v); setOpen(false); }}
-                className={cn("u-press h-8 rounded-md text-[12.5px]", v === value ? "bg-accent font-semibold text-accent-fg" : "hover:bg-surface-2")}>
+                className={cn("u-press h-8 rounded-md text-xs", v === value ? "bg-accent font-semibold text-accent-fg" : "hover:bg-surface-2")}>
                 {new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(year, m, 1))}
               </button>
             );

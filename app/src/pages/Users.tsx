@@ -55,7 +55,7 @@ function Audit() {
         <Select value={action} onChange={setAction} clearable placeholder={t("usr.action")} options={ACTIONS.map((a) => ({ value: a, label: t(`act.${a}` as Key) }))} className="w-44" />
         <DatePicker value={from} onChange={setFrom} placeholder={t("c.from")} className="w-40" />
         <DatePicker value={to} onChange={setTo} placeholder={t("c.to")} className="w-40" />
-        {data && <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data.total })}</span>}
+        {data && <span className="ms-auto text-xs text-muted">{t("c.records", { n: data.total })}</span>}
       </div>
       {loading && !data ? <SkeletonRows /> : !data?.rows.length ? <EmptyState title={t("c.nothing")} /> : (
         <>
@@ -66,10 +66,10 @@ function Audit() {
       <Dialog open={!!open} onClose={() => setOpen(null)} width={640} title={open ? `${t(`act.${open.action}` as Key)} · ${open.entity ? tk(open.entity) : ""}` : ""}>
         {open && (
           <>
-            <div className="mb-4 text-[13px] text-muted">{fmtDateTime(open.ts, lang)}{open.summary ? ` · ${logSummary(i18n, open)}` : ""}</div>
+            <div className="mb-4 text-sm text-muted">{fmtDateTime(open.ts, lang)}{open.summary ? ` · ${logSummary(i18n, open)}` : ""}</div>
             {open.before || open.after ? (
-              <table className="w-full text-[13px]">
-                <thead className="text-[12px] text-muted"><tr><th className="py-1.5 text-start font-semibold" /><th className="py-1.5 text-start font-semibold">{t("usr.before")}</th><th className="py-1.5 text-start font-semibold">{t("usr.after")}</th></tr></thead>
+              <table className="w-full text-sm">
+                <thead className="text-xs text-muted"><tr><th className="py-1.5 text-start font-semibold" /><th className="py-1.5 text-start font-semibold">{t("usr.before")}</th><th className="py-1.5 text-start font-semibold">{t("usr.after")}</th></tr></thead>
                 <tbody>{diff(open.before, open.after).map((k) => (
                   <tr key={k} className="border-t border-border align-top">
                     <td className="py-1.5 pe-3 text-muted">{tf(k)}</td>
@@ -77,7 +77,7 @@ function Audit() {
                     <td className="py-1.5 text-success">{fmtVal(k, open.after?.[k], opt)}</td>
                   </tr>))}</tbody>
               </table>
-            ) : <div className="text-[13px] text-muted">{t("c.nothing")}</div>}
+            ) : <div className="text-sm text-muted">{t("c.nothing")}</div>}
           </>
         )}
       </Dialog>
@@ -85,5 +85,5 @@ function Audit() {
   );
 }
 
-const fmtVal = (k: string, v: unknown, to: (v: unknown) => string) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? <code dir="ltr" className="block max-h-40 max-w-[260px] overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(v, null, 1)}</code>
+const fmtVal = (k: string, v: unknown, to: (v: unknown) => string) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? <code dir="ltr" className="block max-h-40 max-w-[260px] overflow-auto whitespace-pre-wrap break-all text-2xs">{JSON.stringify(v, null, 1)}</code>
   : typeof v === "number" ? (/salary|amount|net|gross|value|installment/.test(k) ? fmtNum(v) : String(v)) : to(v));

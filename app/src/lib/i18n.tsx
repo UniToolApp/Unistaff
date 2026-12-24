@@ -4,6 +4,7 @@ import { EXTRA, FIELDS, KINDS, OPTIONS, REPORTS } from "./i18n-more";
 /** Every key has Arabic and English; a missing translation fails the type check. */
 const D = {
   "app.name": ["UniStaff", "UniStaff"],
+  "app.short": ["الموظفون والشؤون الإدارية", "Staff administration"],
   "app.tagline": ["نظام إدارة الموظفين والشؤون الإدارية", "Department administration system"],
 
   "group.main": ["الرئيسية", "Main"],
@@ -38,7 +39,7 @@ const D = {
   "a.import": ["استيراد", "Import"], "a.print": ["طباعة", "Print"], "a.close": ["إغلاق", "Close"], "a.done": ["تم", "Done"],
   "a.undo": ["تراجع", "Undo"], "a.open": ["فتح", "Open"], "a.duplicate": ["تكرار", "Duplicate"], "a.restore": ["استعادة", "Restore"],
   "a.attach": ["إرفاق ملفات", "Attach files"], "a.more": ["المزيد", "More"], "a.disable": ["تعطيل", "Disable"], "a.enable": ["تفعيل", "Enable"], "c.you": ["أنت", "you"], "a.filters": ["تصفية", "Filters"], "a.clear": ["مسح", "Clear"],
-  "a.refresh": ["تحديث القائمة", "Refresh"], "a.columns": ["الأعمدة", "Columns"], "a.reset": ["إعادة الضبط", "Reset"],
+  "a.refresh": ["تحديث القائمة", "Refresh"], "a.columns": ["الأعمدة", "Columns"], "a.colResize": ["اسحب لتغيير العرض، وانقر مرتين لملاءمة المحتوى", "Drag to resize, double-click to fit"], "a.reset": ["إعادة الضبط", "Reset"],
   "a.continue": ["متابعة", "Continue"], "a.back": ["رجوع", "Back"], "a.next": ["التالي", "Next"], "a.apply": ["تطبيق", "Apply"],
   "a.saveAnyway": ["حفظ رغم ذلك", "Save anyway"], "a.copy": ["نسخ", "Copy"], "a.copied": ["تم النسخ", "Copied"],
   "a.exportExcel": ["تصدير Excel", "Export Excel"], "a.exportPdf": ["تصدير PDF", "Export PDF"], "a.select": ["تحديد", "Select"],
@@ -47,7 +48,7 @@ const D = {
   "a.selectAll": ["تحديد الكل", "Select all"], "a.deselect": ["إلغاء التحديد", "Deselect"], "a.viewFile": ["الملف الوظيفي", "Employee file"],
 
   "c.yes": ["نعم", "Yes"], "c.no": ["لا", "No"], "c.all": ["الكل", "All"], "c.none": ["لا شيء", "None"], "c.loading": ["جارٍ التحميل…", "Loading…"],
-  "c.records": ["[[n:سجل واحد|سجلان|# سجلات|# سجلاً|# سجل]]", "[[n:# record|# records]]"], "c.selected": ["{n} محدد", "{n} selected"], "c.optional": ["اختياري", "optional"],
+  "c.records": ["[[n:سجل واحد|سجلان|# سجلات|# سجلاً|# سجل]]", "[[n:# record|# records]]"], "c.selectedWord": ["محدد", "selected"], "c.optional": ["اختياري", "optional"],
   "c.required": ["مطلوب", "Required"], "c.other": ["قيمة أخرى…", "Other value…"], "c.today": ["اليوم", "Today"], "c.days": ["[[n:يوم واحد|يومان|# أيام|# يوماً|# يوم]]", "[[n:# day|# days]]"],
   "c.from": ["من", "From"], "c.to": ["إلى", "To"], "c.total": ["المجموع", "Total"], "c.noResults": ["لا توجد نتائج", "No results"],
   "c.saved": ["تم الحفظ", "Saved"], "c.deleted": ["تم حذف [[n:سجل واحد|سجلان|# سجلات|# سجلاً|# سجل]]", "[[n:# record|# records]] deleted"], "c.redone": ["أُعيد الحذف", "Deleted again"], "c.restored": ["تمت الاستعادة", "Restored"],
@@ -408,16 +409,16 @@ const D = {
   "job.export": ["تصدير", "Export"], "job.backup": ["نسخة احتياطية", "Backup"], "job.demo": ["إنشاء المثال", "Creating the example"], "job.update": ["تنزيل التحديث", "Downloading the update"], "job.scan": ["مسح ضوئي", "Scanning"],
   "job.cancel": ["إيقاف", "Cancel"],
 
-  "pal.placeholder": ["ابحث عن صفحة أو موظف أو كتاب…", "Search pages, employees, documents…"], "pal.pages": ["الصفحات", "Pages"], "pal.records": ["السجلات", "Records"],
+  "pal.placeholder": ["ابحث عن صفحة أو موظف أو كتاب…", "Search pages, employees, documents…"], "pal.move": ["للتنقل", "move"], "pal.pages": ["الصفحات", "Pages"], "pal.records": ["السجلات", "Records"],
   "pal.actions": ["إجراءات", "Actions"],
   "sc.title": ["اختصارات لوحة المفاتيح", "Keyboard shortcuts"], "sc.search": ["البحث", "Search"], "sc.help": ["الاختصارات", "Shortcuts"],
   "sc.focus": ["وضع التركيز", "Focus mode"], "sc.close": ["إغلاق", "Close"], "sc.back": ["رجوع / تقدّم", "Back / forward"], "sc.undo": ["التراجع عن حذف / إعادته", "Undo / redo a deletion"],
   "sc.zoom": ["حجم النص", "Text size"], "sc.grid": ["التنقل في الجداول", "Move in tables"], "sc.new": ["سجل جديد", "New record"],
-  "focus.exit": ["خروج (Esc)", "Exit (Esc)"], "arrange.done": ["تم", "Done"], "arrange.hide": ["إخفاء", "Hide"],
+  "focus.exit": ["خروج (Esc)", "Exit (Esc)"], "arrange.done": ["تم", "Done"], "arrange.hide": ["إخفاء", "Hide"], "arrange.show": ["إظهار", "Show"],
   "win.min": ["تصغير", "Minimise"], "win.max": ["تكبير", "Maximise"], "win.restore": ["استعادة الحجم", "Restore"], "win.close": ["إغلاق", "Close"],
-  "nav.label": ["أقسام البرنامج", "Sections"],
+  "nav.expand": ["توسيع الشريط", "Expand"], "nav.collapse": ["طي الشريط", "Collapse"], "nav.label": ["أقسام البرنامج", "Sections"],
   "cal.prevYear": ["السنة السابقة", "Previous year"], "cal.nextYear": ["السنة التالية", "Next year"], "cal.prevMonth": ["الشهر السابق", "Previous month"], "cal.nextMonth": ["الشهر التالي", "Next month"],
-  "theme.toggle": ["تبديل السمة", "Toggle theme"], "upd.icon": ["يتوفر تحديث", "Update available"],
+  "theme.toggle": ["تبديل السمة", "Toggle theme"], "theme.toLight": ["الوضع الفاتح", "Light mode"], "theme.toDark": ["الوضع الداكن", "Dark mode"], "upd.icon": ["يتوفر تحديث", "Update available"],
   "list.title": ["القوائم المحفوظة", "Saved lists"],
   "list.hint": ["ما تكتبه في حقول العنوان الوظيفي والتخصص والجامعة والقسم وأسماء المستمسكات يُحفظ هنا ويظهر خياراً في المرة القادمة. اضغط على قيمة لتعديلها.",
     "Values typed for job title, specialization, university, department and paper names are kept here and offered next time. Click a value to rename it."],

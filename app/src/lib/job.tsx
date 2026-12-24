@@ -64,22 +64,30 @@ function JobBar({ job }: { job: Job | null }) {
   const elapsed = Date.now() / 1000 - job.started;
   const left = pct && pct > 3 && pct < 100 ? Math.max(1, Math.round((elapsed / pct) * (100 - pct))) : null;
   const label = (`job.${job.kind}` as Key);
+  const running = job.status === "running";
   return (
-    <div ref={box} popover="manual" className="u-layer pointer-events-none fixed inset-x-0 top-16 z-[8500] w-auto justify-center [&:popover-open]:flex">
-      <div className="u-rise pointer-events-auto flex min-w-[280px] items-center gap-3 rounded-full border border-border bg-surface py-1.5 pe-1.5 ps-4 shadow-xl">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-3 text-[12.5px]">
-            <span className="font-medium">{t(label)}{job.message === "verify" ? " · " + t("upd.verifying") : ""}</span>
-            <span className="tabular text-muted" dir="ltr">{pct !== null ? `${pct}%` : ""}{left ? ` · ${t("c.leftTime", { t: left > 90 ? t("c.minutes", { n: Math.round(left / 60) }) : t("c.seconds", { n: left }) })}` : ""}</span>
-          </div>
-          <div className="u-shimmer-bar mt-1 h-[3px] overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct ?? 30}%` }} />
-          </div>
+    <div ref={box} popover="manual" className="u-layer pointer-events-none fixed inset-x-0 top-0 z-[8500] w-auto [&:popover-open]:block">
+      {running && (
+        <div aria-hidden className="relative h-[3px] overflow-hidden bg-accent/15">
+          <div className="h-full bg-accent transition-[width] duration-500" style={{ width: `${pct ?? 30}%` }} />
+          <div className="absolute inset-y-0 left-0 w-24 animate-[u-bar_1.6s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/70 to-transparent" />
         </div>
-        {job.status === "running" && (
-          <button aria-label={t("job.cancel")} title={t("job.cancel")} className="u-press grid size-7 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
-            onClick={() => void api.cancelJob(job.id)}><X className="size-4" /></button>
-        )}
+      )}
+      <div className="flex justify-center pt-[61px]">
+        <div role="status" className="u-scale-in pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pe-2 ps-3 text-xs text-fg shadow-lg backdrop-blur">
+          <span className="relative flex size-5 items-center justify-center">
+            <svg viewBox="0 0 20 20" className="absolute inset-0 -rotate-90">
+              <circle cx="10" cy="10" r="8" fill="none" stroke="var(--surface-2)" strokeWidth="2.5" />
+              <circle cx="10" cy="10" r="8" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={50.3} strokeDashoffset={50.3 * (1 - (pct ?? 30) / 100)}
+                style={{ transition: "stroke-dashoffset 500ms" }} />
+            </svg>
+          </span>
+          <span className="font-medium">{t(label)}{job.message === "verify" ? " · " + t("upd.verifying") : ""}</span>
+          {pct !== null && <span className="tabular font-semibold text-accent-strong" dir="ltr">{pct}%</span>}
+          {left !== null && <span className="text-muted">{t("c.leftTime", { t: left > 90 ? t("c.minutes", { n: Math.round(left / 60) }) : t("c.seconds", { n: left }) })}</span>}
+          {running ? <button type="button" aria-label={t("job.cancel")} title={t("job.cancel")} className="rounded-full p-1 text-muted hover:bg-surface-2 hover:text-fg"
+            onClick={() => void api.cancelJob(job.id)}><X className="size-3.5" /></button> : <span className="w-1" />}
+        </div>
       </div>
     </div>
   );

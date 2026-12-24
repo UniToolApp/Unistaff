@@ -16,12 +16,12 @@ export function Columns({ data, series, labels, height = 200, stacked = false, f
   return (
     <div className="relative" onPointerLeave={() => setHover(null)}>
       {series.length > 1 && (
-        <div className="mb-3 flex flex-wrap gap-4 text-[12px] text-muted">
+        <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted">
           {series.map((s) => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</span>)}
         </div>
       )}
       <div className="flex gap-2" style={{ height }}>
-        <div className="flex flex-col justify-between pb-5 text-end text-[10.5px] tabular text-muted" dir="ltr">
+        <div className="flex flex-col justify-between pb-5 text-end text-2xs tabular text-muted" dir="ltr">
           {[...ticks].reverse().map((t) => <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">{compact(t)}</span>)}
         </div>
         <div className="relative min-w-0 flex-1">
@@ -48,10 +48,10 @@ export function Columns({ data, series, labels, height = 200, stacked = false, f
             ))}
           </div>
           <div className="absolute inset-x-0 bottom-0 flex h-5 items-end" dir="ltr">
-            {labels.map((l, i) => <span key={i} className={cn("flex-1 truncate text-center text-[10.5px]", hover === i ? "font-semibold text-fg" : "text-muted")}>{n > 8 && i % 2 && hover !== i ? "" : l}</span>)}
+            {labels.map((l, i) => <span key={i} className={cn("flex-1 truncate text-center text-2xs", hover === i ? "font-semibold text-fg" : "text-muted")}>{n > 8 && i % 2 && hover !== i ? "" : l}</span>)}
           </div>
           {hover !== null && (
-            <div className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] shadow-lg"
+            <div className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-lg"
               style={{ bottom: "calc(100% - 8px)", left: `${((hover + 0.5) / n) * 100}%`, transform: "translateX(-50%)" }}>
               <div className="mb-1 font-semibold">{tipTitle ? tipTitle(hover) : labels[hover]}</div>
               {series.map((s) => (
@@ -74,7 +74,7 @@ export function Bars({ rows, color = "var(--accent)" }: { rows: { label: string;
   return (
     <div className="space-y-2">
       {rows.map((r) => (
-        <div key={r.label} className="group grid grid-cols-[minmax(0,7rem)_1fr_2.5rem] items-center gap-3 text-[12.5px]" title={`${r.label}: ${r.n}`}>
+        <div key={r.label} className="group grid grid-cols-[minmax(0,7rem)_1fr_2.5rem] items-center gap-3 text-xs" title={`${r.label}: ${r.n}`}>
           <span className="truncate text-muted group-hover:text-fg">{r.label}</span>
           <div className="h-2.5 rounded-full bg-surface-2"><div className="u-grow-x h-full rounded-full" style={{ width: `${(r.n / max) * 100}%`, background: color }} /></div>
           <span className="tabular text-end font-medium">{r.n}</span>

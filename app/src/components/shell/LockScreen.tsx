@@ -55,15 +55,15 @@ export function LockScreen() {
   }, [press, submit, pin]);
 
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-  const btn = "u-press grid size-[68px] place-items-center rounded-full text-[24px] font-medium tabular text-white/90 transition-colors hover:bg-white/10 active:bg-white/15 disabled:opacity-30";
+  const btn = "u-press grid size-[68px] place-items-center rounded-full text-2xl font-medium tabular text-white/90 transition-colors hover:bg-white/10 active:bg-white/15 disabled:opacity-30";
   return (
-    <div className="u-fade fixed inset-0 z-[90] grid place-items-center bg-[#161b24]" dir="ltr">
+    <div className="u-fade fixed inset-0 z-[90] grid place-items-center bg-[#0f3d2a]" dir="ltr">
       <div className="pointer-events-none absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{ background: "radial-gradient(circle, rgba(241,207,123,.10) 0%, rgba(31,114,80,.16) 40%, transparent 70%)" }} />
       <div className="relative flex flex-col items-center">
         <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-white/[.07] text-[#f1cf7b]"><Lock className="size-6" /></div>
-        <div className="font-kufi text-[20px] font-bold text-white">UniStaff</div>
-        <div className="mt-1 text-[13px] text-white/55" dir="auto">{wait > 0 ? t("lock.wait", { n: wait }) : t("lock.enter")}</div>
+        <div className="font-display text-xl font-bold text-white">UniStaff</div>
+        <div className="mt-1 text-sm text-white/55" dir="auto">{wait > 0 ? t("lock.wait", { n: wait }) : t("lock.enter")}</div>
         <div key={shake} className={cn("my-7 flex h-4 items-center gap-3.5", shake && "u-shake")}>
           {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
             <span key={i} className={cn("size-3.5 rounded-full border-2 transition-all duration-150",
@@ -72,15 +72,15 @@ export function LockScreen() {
         </div>
         <div className="grid grid-cols-3 gap-x-5 gap-y-3">
           {keys.map((k) => <button key={k} className={btn} disabled={wait > 0} onClick={() => press(k)}>{k}</button>)}
-          <button className={cn(btn, "text-[13px]")} disabled={!pin} onClick={() => setPin("")} aria-label={t("a.clear")}>{pin ? t("lock.clear") : ""}</button>
+          <button className={cn(btn, "text-sm")} disabled={!pin} onClick={() => setPin("")} aria-label={t("a.clear")}>{pin ? t("lock.clear") : ""}</button>
           <button className={btn} disabled={wait > 0} onClick={() => press("0")}>0</button>
           <button className={btn} disabled={!pin} onClick={back} aria-label={t("lock.back")}><Delete className="size-6" /></button>
         </div>
         <button disabled={pin.length < 4 || busy || wait > 0} onClick={() => void submit(pin)}
-          className="u-press mt-7 h-11 w-56 rounded-full bg-[#f1cf7b] text-[14px] font-semibold text-[#1b2230] transition-opacity disabled:opacity-25">
+          className="u-press mt-7 h-11 w-56 rounded-full bg-[#f1cf7b] text-base font-semibold text-[#1b2230] transition-opacity disabled:opacity-25">
           {t("lock.open")}
         </button>
-        <div className="mt-4 h-5 text-[13px] text-[#ff9b8f]" dir="auto">{err}</div>
+        <div className="mt-4 h-5 text-sm text-[#ff9b8f]" dir="auto">{err}</div>
       </div>
     </div>
   );

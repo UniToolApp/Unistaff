@@ -47,7 +47,7 @@ export function TemplateDialog({ open, onClose, employeeId }: { open: boolean; o
         </Field>
         <Field label={t("c.employee")}><RefPicker kind="employees" value={emp} onChange={(v) => { setEmp(v); void preview(id, v); }} /></Field>
       </div>
-      {text && <div className="u-fade mt-5 whitespace-pre-wrap rounded-lg border border-border bg-canvas/40 p-6 text-[13.5px] leading-7">{text}</div>}
+      {text && <div className="u-fade mt-5 whitespace-pre-wrap rounded-lg border border-border bg-canvas/40 p-6 text-sm leading-7">{text}</div>}
     </Dialog>
   );
 }

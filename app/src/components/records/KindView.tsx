@@ -91,7 +91,7 @@ export function KindView(p: KindViewProps) {
     if (!kind) return [];
     const fieldCols = kind.fields.filter((f) => f.type !== "longtext" && !(p.employeeId && f.key === "employee_id"))
       .map((f) => ({ key: f.key, label: tf(f.key), render: (r: any) => <Cell f={f} row={r} k={f.key} />, align: (["money", "int", "percent"].includes(f.type) ? "end" : "start") as "end" | "start" }));
-    const extra = [...(p.extraCols ?? []), { key: "attachments", label: t("c.files"), head: <Paperclip className="size-3.5" />, width: 44, sortable: false, render: (r: any) => r.attachments ? <span className="tabular text-[12px] text-muted">{r.attachments}</span> : null }];
+    const extra = [...(p.extraCols ?? []), { key: "attachments", label: t("c.files"), head: <Paperclip className="size-3.5" />, width: 44, sortable: false, render: (r: any) => r.attachments ? <span className="tabular text-xs text-muted">{r.attachments}</span> : null }];
     return [...fieldCols, ...extra];
   }, [kind, p.extraCols, p.employeeId, t, tf]);
   const defaultCols = useMemo(() => [...(kind?.columns ?? []).filter((c) => !(p.employeeId && c === "employee_id")), ...(p.extraCols ?? []).map((c) => c.key), "attachments"], [kind, p.extraCols, p.employeeId]);
@@ -156,7 +156,7 @@ export function KindView(p: KindViewProps) {
         <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute inset-y-0 start-2.5 my-auto size-4 text-muted" />
           <input value={qLive} placeholder={t("a.search")} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }}
-            className="h-8 w-full rounded-md border border-border-strong/80 bg-surface pe-2 ps-8 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/40" />
+            className="h-8 w-full rounded-md border border-border-strong bg-surface pe-2 ps-8 text-sm transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40" />
         </div>
         {filterDefs.map((f) => (
           <div key={f.key} className="w-40">
@@ -182,7 +182,7 @@ export function KindView(p: KindViewProps) {
         {active && <Button size="sm" variant="ghost" onClick={() => { setFilters({}); setEmp(null); setRange({ from: null, to: null }); setQ(""); setQLive(""); }}><X />{t("a.clear")}</Button>}
         <div className="ms-auto flex items-center gap-1">
           {p.toolbar}
-          <span className="px-2 text-[12px] tabular text-muted">{t("c.records", { n: data?.total ?? 0 })}</span>
+          <span className="px-2 text-xs tabular text-muted">{t("c.records", { n: data?.total ?? 0 })}</span>
           <Button size="icon" variant="ghost" title={t("a.refresh")} aria-label={t("a.refresh")} onClick={() => reload()}><RefreshCw /></Button>
           <Button size="icon" variant="ghost" title={t("a.exportExcel")} aria-label={t("a.exportExcel")} onClick={() => void exportRows("xlsx")}><FileSpreadsheet /></Button>
           <Button size="icon" variant="ghost" title={t("a.exportPdf")} aria-label={t("a.exportPdf")} onClick={() => void exportRows("pdf")}><FileText /></Button>
@@ -196,13 +196,13 @@ export function KindView(p: KindViewProps) {
         </div>
       </div>
       {trash && (
-        <div className="flex items-center gap-2 border-b border-border bg-danger-soft/60 px-4 py-2 text-[12.5px] text-danger"><Trash className="size-3.5" />{t("c.trashNote")}
+        <div className="flex items-center gap-2 border-b border-border bg-danger-soft/60 px-4 py-2 text-xs text-danger"><Trash className="size-3.5" />{t("c.trashNote")}
           <button type="button" className="ms-auto font-semibold hover:underline" onClick={() => setTrash(false)}>{t("c.trashBack")}</button></div>
       )}
-      {loading && !data ? <SkeletonRows /> : error ? (
-        <div className="p-6 text-center text-[13px] text-danger">{errorText(t, error)}</div>
+      {loading && !data ? <SkeletonRows bare /> : error ? (
+        <div className="p-6 text-center text-sm text-danger">{errorText(t, error)}</div>
       ) : (
-        <DataTable cols={cols.visible} rows={data?.rows ?? []} selected={selected} onSelect={setSelected} onOpen={trash ? undefined : open}
+        <DataTable cols={cols.visible} layout={cols} rows={data?.rows ?? []} selected={selected} onSelect={setSelected} onOpen={trash ? undefined : open}
           onMenu={menu} sort={sort} onSort={(k) => setSort((s) => ({ key: k, desc: s.key === k ? !s.desc : false }))}
           onDelete={trash ? undefined : (ids) => void del(ids as number[])} rowClass={p.rowClass}
           maxHeight={p.compact ? "460px" : undefined}
@@ -210,17 +210,11 @@ export function KindView(p: KindViewProps) {
             text={!trash && !active && creatable ? t("c.emptyListText") : undefined}
             action={!trash && !active && creatable ? <Button variant="subtle" onClick={newRec}><Plus />{t(NEW_KEYS[p.kind] ?? "a.new")}</Button> : undefined} />} />
       )}
-      <SelectionBar count={selected.size} label={t("c.selected", { n: selected.size })} onClear={() => setSelected(new Set())}>
-        {trash ? (
-          <Button size="sm" variant="ghost" onClick={() => void restore([...selected])}><ArchiveRestore />{t("a.restore")}</Button>
-        ) : (
-          <>
-            <Button size="sm" variant="ghost" onClick={() => void exportRows("xlsx", [...selected])}><FileSpreadsheet />{t("a.exportExcel")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => void exportRows("pdf", [...selected])}><FileText />{t("a.exportPdf")}</Button>
-            {writable && <Button size="sm" variant="danger" onClick={() => void del([...selected])}><Trash />{t("a.delete")}</Button>}
-          </>
-        )}
-      </SelectionBar>
+      <SelectionBar count={selected.size} onClear={() => setSelected(new Set())} actions={trash
+        ? [{ label: t("a.restore"), icon: ArchiveRestore, onClick: () => void restore([...selected]) }]
+        : [{ label: t("a.exportExcel"), icon: FileSpreadsheet, onClick: () => void exportRows("xlsx", [...selected]) },
+          { label: t("a.exportPdf"), icon: FileText, onClick: () => void exportRows("pdf", [...selected]) },
+          ...(writable ? [{ label: t("a.delete"), icon: Trash, danger: true, onClick: () => void del([...selected]) }] : [])]} />
       <RecordForm kind={kind} open={form.open} initial={form.rec} onClose={() => { setForm({ open: false, rec: null }); if (p.openId) leaveRecord(); }}
         onSaved={() => { setForm({ open: false, rec: null }); if (p.openId) leaveRecord(); reload(); p.onChanged?.(); }} />
     </Card>

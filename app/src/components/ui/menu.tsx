@@ -54,7 +54,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
     if (x < 4) x = st.x;
     if (x + m.offsetWidth > W - 4) x = W - m.offsetWidth - 4;
     let y = st.y;
-    if (y + m.offsetHeight > H - 4) y = Math.max(4, st.y - m.offsetHeight);
+    if (y + m.offsetHeight > H - 4) y = st.y - m.offsetHeight >= 4 ? st.y - m.offsetHeight : Math.max(4, H - m.offsetHeight - 4);
     m.style.left = `${x}px`;
     m.style.top = `${y}px`;
     m.style.transformOrigin = `${st.x - x}px ${st.y - y}px`;
@@ -62,7 +62,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
   }, [st]);
   useEffect(() => {
     if (!st) return;
-    const close = (e: Event) => { if (e.type === "pointerdown" && ref.current?.contains(e.target as Node)) return; setSt(null); };
+    const close = (e: Event) => { if (e.type !== "blur" && e.target instanceof Node && ref.current?.contains(e.target)) return; setSt(null); };
     window.addEventListener("pointerdown", close, true);
     window.addEventListener("blur", close);
     window.addEventListener("resize", close);
@@ -79,6 +79,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       const pos = enabled.indexOf(active);
       const n = e.key === "ArrowDown" ? enabled[(pos + 1) % enabled.length] : enabled[(pos - 1 + enabled.length) % enabled.length];
       setActive(n ?? -1);
+      ref.current?.children[n ?? 0]?.scrollIntoView({ block: "nearest" });
     }
     if (e.key === "Enter" && active >= 0) { const it = st.items[active]; if (it !== "sep") { setSt(null); it.run(); } }
   };
@@ -87,15 +88,16 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       {children}
       {st && createPortal(
         <div ref={ref} role="menu" tabIndex={-1} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
-          className="u-menu fixed z-[9500] min-w-[200px] rounded-lg border border-border bg-surface p-1 shadow-2xl outline-none">
-          {st.items.map((it, i) => it === "sep" ? <div key={i} className="my-1 h-px bg-border" /> : (
+          className="u-menu fixed z-[9500] max-h-[min(calc(100*var(--vh)-16px),460px)] min-w-[210px] overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl border border-border bg-surface/95 p-1 text-sm shadow-2xl outline-none backdrop-blur-md">
+          {st.items.map((it, i) => it === "sep" ? <div key={i} className="mx-2 my-1 border-t border-border" /> : (
             <button key={i} type="button" role="menuitem" disabled={it.disabled} onMouseEnter={() => setActive(i)}
               onClick={() => { setSt(null); it.run(); }}
-              className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-[13px] disabled:opacity-40 [&_svg]:size-4",
+              style={{ animationDelay: `${Math.min(i, 10) * 18}ms` }}
+              className={cn("u-menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-start transition-colors disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
                 active === i && "bg-surface-2", it.danger ? "text-danger" : "text-fg")}>
               {it.icon ? <it.icon className={it.danger ? "" : "text-muted"} /> : <span className="size-4" />}
-              <span className="flex-1">{it.label}</span>
-              {it.shortcut && <span dir="ltr" className="text-[11px] text-muted">{it.shortcut}</span>}
+              <span className="flex-1 truncate">{it.label}</span>
+              {it.shortcut && <kbd dir="ltr" className="font-sans text-2xs text-muted">{it.shortcut}</kbd>}
             </button>
           ))}
         </div>, st.host)}

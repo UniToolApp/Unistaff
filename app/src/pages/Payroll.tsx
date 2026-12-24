@@ -6,7 +6,7 @@ import { SalaryEditor } from "../components/records/SalaryEditor";
 import { useMenu } from "../components/ui/menu";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Card, CardHeader, PageHeader, Stat } from "../components/ui/card";
+import { Card, CardHeader, PageHeader, StatBar, StatCell } from "../components/ui/card";
 import { Segmented } from "../components/ui/controls";
 import { MonthPicker } from "../components/ui/datepicker";
 import { Dialog, useConfirm } from "../components/ui/dialog";
@@ -85,7 +85,7 @@ function Sheet() {
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <MonthPicker value={month} onChange={(v) => setMonth(v ?? thisMonth())} />
         {run && <Badge tone={approved ? "success" : "warning"} dot>{approved ? t("pay.approved") : t("pay.draft")}</Badge>}
-        {run && <span className="text-[12px] text-muted">{fmtDateTime(approved ? run.approved_at : run.created_at, lang)}</span>}
+        {run && <span className="text-xs text-muted">{fmtDateTime(approved ? run.approved_at : run.created_at, lang)}</span>}
         <div className="ms-auto flex flex-wrap gap-2">
           {run && <><Button onClick={() => void exp("xlsx")}><FileSpreadsheet />{t("a.exportExcel")}</Button><Button onClick={() => void exp("pdf")}><FileText />{t("a.exportPdf")}</Button></>}
           {writable && run && !approved && <Button variant="ghost" aria-label={t("a.delete")} title={t("a.delete")} onClick={async () => {
@@ -103,19 +103,19 @@ function Sheet() {
       ) : (
         <>
           {data.changed > 0 && (
-            <div role="status" className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-[13px] text-warning">
+            <div role="status" className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning">
               <CircleAlert className="size-4 shrink-0" /><span>{t("pay.changed", { n: data.changed })}</span></div>
           )}
-          <div className="u-stagger mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label={tf("net")} value={<CountUp value={tot.net} />} tone="accent" hint={`${t("pay.employees")}: ${tot.employees} · ${t("pay.lines")}: ${tot.lines}`} />
-            <Stat label={t("pay.morning")} icon={<Sun />} value={fmtNum(byShift.morning?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.morning?.n ?? 0}`} />
-            <Stat label={t("pay.evening")} icon={<Moon />} tone="warning" value={fmtNum(byShift.evening?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.evening?.n ?? 0}`} />
-            <Stat label={tf("deductions")} tone="danger" value={<span dir="ltr">{fmtNum(tot.deductions)}</span>} hint={`${tf("gross")}: ${fmtNum(tot.gross)}`} />
-          </div>
+          <StatBar className="mb-5">
+            <StatCell label={tf("net")} value={<CountUp value={tot.net} />} hint={`${t("pay.employees")}: ${tot.employees} · ${t("pay.lines")}: ${tot.lines}`} />
+            <StatCell label={t("pay.morning")} value={fmtNum(byShift.morning?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.morning?.n ?? 0}`} />
+            <StatCell label={t("pay.evening")} value={fmtNum(byShift.evening?.net ?? 0)} hint={`${t("pay.employees")}: ${byShift.evening?.n ?? 0}`} />
+            <StatCell label={tf("deductions")} tone="danger" value={<span dir="ltr">{fmtNum(tot.deductions)}</span>} hint={`${tf("gross")}: ${fmtNum(tot.gross)}`} />
+          </StatBar>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Input value={qLive} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }} placeholder={t("a.search")} className="w-64" />
-            <Segmented value={shift} onChange={setShift} options={[{ value: "", label: t("c.all") }, { value: "morning", label: t("pay.morning"), icon: <Sun /> }, { value: "evening", label: t("pay.evening"), icon: <Moon /> }]} />
-            <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data.lines.length })}</span>
+            <Segmented value={shift} onChange={setShift} options={[{ value: "", label: t("c.all") }, { value: "morning", label: t("pay.morning") }, { value: "evening", label: t("pay.evening") }]} />
+            <span className="ms-auto text-xs text-muted">{t("c.records", { n: data.lines.length })}</span>
           </div>
           <Card className="overflow-hidden">
             <DataTable cols={cols} rows={data.lines} empty={<EmptyState small title={t("c.noResults")} />} maxHeight="max(320px, calc(100 * var(--vh) - 360px - var(--dock-h)))"
@@ -148,11 +148,11 @@ function Breakdown({ line, month, onClose }: { line: any; month: string; onClose
   };
   const group = (type: string) => line.detail.filter((d: any) => d.type === type);
   const Row = ({ k, v, strong, tone }: { k: string; v: unknown; strong?: boolean; tone?: string }) => (
-    <div className={cn("flex justify-between py-1.5 text-[13px]", strong && "border-t border-border pt-2 font-semibold")}><span>{k}</span><span className={tone}>{money(v, strong)}</span></div>
+    <div className={cn("flex justify-between py-1.5 text-sm", strong && "border-t border-border pt-2 font-semibold")}><span>{k}</span><span className={tone}>{money(v, strong)}</span></div>
   );
   return (
     <Dialog open onClose={onClose} width={520} title={`${t("pay.breakdown")} · ${line.employee_name}`}>
-      <div className="mb-3 flex items-center gap-2 text-[12.5px] text-muted">
+      <div className="mb-3 flex items-center gap-2 text-xs text-muted">
         <Badge tone={line.shift === "evening" ? "warning" : "neutral"}>{to(line.shift)}</Badge>{fmtMonth(month, lang)}
       </div>
       <Row k={tf("nominal")} v={line.nominal} />
@@ -162,7 +162,7 @@ function Breakdown({ line, month, onClose }: { line: any; month: string; onClose
       {group("deduction").map((d: any, i: number) => <Row key={"d" + i} k={label(d)} v={-d.amount} tone="text-danger" />)}
       <Row k={tf("deductions")} v={line.deductions} strong tone="text-danger" />
       <div className="mt-3 flex items-baseline justify-between rounded-lg bg-accent-soft px-4 py-3 text-accent-strong">
-        <span className="text-[13px] font-semibold">{tf("net")}</span><span className="text-[22px] font-bold">{money(line.net)}</span>
+        <span className="text-sm font-semibold">{tf("net")}</span><span className="text-2xl font-bold">{money(line.net)}</span>
       </div>
     </Dialog>
   );
@@ -183,16 +183,16 @@ function Compare() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <span className="text-[13px] text-muted">{t("pay.monthA")}</span><MonthPicker value={a} onChange={(v) => v && setA(v)} />
-        <span className="text-[13px] text-muted">{t("pay.monthB")}</span><MonthPicker value={b} onChange={(v) => v && setB(v)} />
+        <span className="text-sm text-muted">{t("pay.monthA")}</span><MonthPicker value={a} onChange={(v) => v && setA(v)} />
+        <span className="text-sm text-muted">{t("pay.monthB")}</span><MonthPicker value={b} onChange={(v) => v && setB(v)} />
       </div>
       {loading && !data ? <SkeletonRows /> : error ? <EmptyState title={t("pay.noRun")} text={errorText(t, error)} /> : (
         <>
-          <div className="mb-5 grid gap-3 sm:grid-cols-3">
-            <Stat label={fmtMonth(a, lang)} value={<span dir="ltr">{fmtNum(data.totalA)}</span>} />
-            <Stat label={fmtMonth(b, lang)} value={<span dir="ltr">{fmtNum(data.totalB)}</span>} tone="accent" />
-            <Stat label={t("pay.diff")} value={<span dir="ltr">{fmtNum(data.totalB - data.totalA)}</span>} tone={data.totalB >= data.totalA ? "success" : "danger"} />
-          </div>
+          <StatBar className="mb-5">
+            <StatCell label={fmtMonth(a, lang)} value={<span dir="ltr">{fmtNum(data.totalA)}</span>} />
+            <StatCell label={fmtMonth(b, lang)} value={<span dir="ltr">{fmtNum(data.totalB)}</span>} />
+            <StatCell label={t("pay.diff")} value={<span dir="ltr">{fmtNum(data.totalB - data.totalA)}</span>} tone={data.totalB >= data.totalA ? "success" : "danger"} />
+          </StatBar>
           <Card className="overflow-hidden"><DataTable cols={cols} rows={rows} onOpen={(r) => navigate("employees", r.employee_id)} /></Card>
         </>
       )}
@@ -210,8 +210,8 @@ function Log() {
       <CardHeader title={t("pay.log")} />
       <ul className="divide-y divide-border">
         {data.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-[13px]">
-            <span className="w-36 shrink-0 text-[12px] text-muted">{fmtDateTime(r.ts, lang)}</span>
+          <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm">
+            <span className="w-36 shrink-0 text-xs text-muted">{fmtDateTime(r.ts, lang)}</span>
             <span className="w-56 shrink-0">{r.employee_name ? <EmployeeLink id={r.employee_id} name={r.employee_name} /> : "—"}</span>
             <span className="flex-1">{tf(r.field)}</span>
             <span className="tabular text-muted" dir="ltr">{logVal(r.field, r.old_value, to)} → <b className="text-fg">{logVal(r.field, r.new_value, to)}</b></span>

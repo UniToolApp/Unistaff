@@ -69,7 +69,7 @@ export function Popover({ anchor, open, onClose, children, minWidth, className }
   const { pop, pos } = usePopover(anchor, open, onClose, minWidth);
   if (!open) return null;
   return createPortal(
-    <div ref={pop} className={cn("u-menu u-pop-box fixed z-[9400] overflow-hidden rounded-lg border border-border bg-surface shadow-2xl", className)}
+    <div ref={pop} className={cn("fixed z-[9400] overflow-hidden rounded-lg border border-border bg-surface shadow-lg", className)}
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: pos?.width, transformOrigin: pos?.up ? "bottom" : "top" }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); anchor.current?.focus(); } }}>
       {children}
@@ -87,6 +87,7 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
   const [active, setActive] = useState(0);
   const [other, setOther] = useState("");
   const btn = useRef<HTMLButtonElement>(null);
+  const typed = useRef({ s: "", t: 0 });
   const list = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value) ?? (value ? { value, label: value } : undefined);
   const filtered = useMemo(() => {
@@ -100,6 +101,15 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); if (!open) setOpen(true); else setActive((a) => Math.min(filtered.length - 1, a + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (open && !search && (e.key === "Home" || e.key === "End")) { e.preventDefault(); setActive(e.key === "Home" ? 0 : filtered.length - 1); }
+    else if (e.key === " " && open && !search && filtered[active]) { e.preventDefault(); choose(filtered[active].value); }
+    else if (e.key.length === 1 && !search && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== " ") {
+      // typing jumps to the first option that starts with it
+      const now = Date.now();
+      typed.current = { s: (now - typed.current.t < 700 ? typed.current.s : "") + e.key.toLowerCase(), t: now };
+      const i = filtered.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.s));
+      if (i >= 0) { if (open) setActive(i); else onChange(filtered[i].value); }
+    }
     else if (e.key === "Enter" && open && filtered[active]) { e.preventDefault(); choose(filtered[active].value); }
     else if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
   };
@@ -108,11 +118,11 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
     <>
       <button ref={btn} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-invalid={invalid || undefined}
         onClick={() => setOpen((o) => !o)} onKeyDown={key}
-        className={cn("group flex w-full items-center gap-2 rounded-md border border-border-strong/80 bg-surface px-3 text-start outline-none transition-[border-color,box-shadow]",
-          "focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60 aria-[invalid=true]:border-danger",
-          size === "sm" ? "h-8 text-[13px]" : "h-9 text-[13.5px]", open && "border-accent ring-2 ring-accent/40", className)}>
-        <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted/80")}>
-          {renderValue ? renderValue(current) : current ? <>{current.label}{current.hint && <span className="ms-2 text-[12px] text-muted">{current.hint}</span>}</> : placeholder ?? "—"}
+        className={cn("inline-flex w-full items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-start text-fg transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
+          "aria-[invalid=true]:border-danger",
+          size === "sm" ? "h-8 text-sm" : "h-9 text-sm", open && "border-accent ring-2 ring-ring/30", className)}>
+        <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted")}>
+          {renderValue ? renderValue(current) : current ? <>{current.label}{current.hint && <span className="ms-2 text-xs text-muted">{current.hint}</span>}</> : placeholder ?? "—"}
         </span>
         {clearable && value && !disabled && (
           <span role="button" aria-label={t("a.clear")} className="text-muted hover:text-fg [&_svg]:size-3.5" onClick={(e) => { e.stopPropagation(); onChange(null); }}><X /></span>
@@ -125,25 +135,25 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
             <Search className="size-4 text-muted" />
             <input autoFocus value={q} onKeyDown={key} placeholder={t("a.search")}
               onChange={(e) => { setQ(e.target.value); setActive(0); onSearch?.(e.target.value); }}
-              className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
+              className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </div>
         )}
         <div ref={list} role="listbox" className="max-h-72 overflow-y-auto p-1">
-          {filtered.length === 0 && <div className="px-3 py-3 text-center text-[12.5px] text-muted">{t("c.noResults")}</div>}
+          {filtered.length === 0 && <div className="px-3 py-3 text-center text-xs text-muted">{t("c.noResults")}</div>}
           {filtered.map((o, i) => {
             const head = o.group && o.group !== lastGroup ? o.group : null;
             lastGroup = o.group;
             return (
               <div key={o.value}>
-                {head && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-muted">{head}</div>}
+                {head && <div className="px-2.5 pb-1 pt-2 text-2xs font-semibold text-muted">{head}</div>}
                 <button type="button" data-i={i} role="option" aria-selected={o.value === value} onMouseEnter={() => setActive(i)} onClick={() => choose(o.value)}
-                  className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-[13px]", i === active && "bg-surface-2")}>
+                  className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm", i === active && "bg-surface-2", o.value === value && "font-semibold text-accent-strong")}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{o.label}</span>
-                    {o.sub && <span className="block truncate text-[11.5px] text-muted">{o.sub}</span>}
+                    {o.sub && <span className="block truncate text-2xs text-muted">{o.sub}</span>}
                   </span>
-                  {o.hint && <span className="shrink-0 text-[11.5px] text-muted" dir="auto">{o.hint}</span>}
-                  {o.value === value && <Check className="size-4 shrink-0 text-accent" />}
+                  {o.hint && <span className="shrink-0 text-2xs text-muted" dir="auto">{o.hint}</span>}
+                  {o.value === value && <Check className="size-3.5 shrink-0" />}
                 </button>
               </div>
             );
@@ -153,8 +163,8 @@ export function Select({ value, onChange, options, placeholder, invalid, disable
           <div className="flex items-center gap-2 border-t border-border p-2">
             <input value={other} onChange={(e) => setOther(e.target.value)} type={allowOther} placeholder={t("c.other")}
               onKeyDown={(e) => { if (e.key === "Enter" && other) choose(other); }}
-              className="h-8 min-w-0 flex-1 rounded-md border border-border-strong/80 bg-surface px-2 text-[13px] outline-none focus:border-accent" />
-            <button type="button" className="u-press h-8 rounded-md bg-accent-soft px-3 text-[12.5px] font-medium text-accent-strong" onClick={() => other && choose(other)}>{t("a.apply")}</button>
+              className="h-8 min-w-0 flex-1 rounded-md border border-border-strong/80 bg-surface px-2 text-sm outline-none focus:border-accent" />
+            <button type="button" className="u-press h-8 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong" onClick={() => other && choose(other)}>{t("a.apply")}</button>
           </div>
         )}
       </Popover>

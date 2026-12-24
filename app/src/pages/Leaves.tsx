@@ -63,7 +63,7 @@ function Limits() {
     { key: "excess", label: t("lim.colExcess"), align: "end", render: (r) => r.excess ? <Badge tone="danger">{t("lv.days", { n: r.excess })}</Badge> : <span className="text-muted/60">—</span> },
     { key: "hourly", label: t("lim.colHourly"), align: "end", render: (r) => <span className="tabular">{r.hourly || "—"}</span> },
     { key: "hourlyDays", label: t("lim.colHourlyDays"), align: "end", render: (r) => r.hourlyDays ? <Badge tone="warning">{t("lv.days", { n: r.hourlyDays })}</Badge>
-      : r.hourlyLeft ? <span className="text-[12px] text-muted">{t("lim.carry", { n: r.hourlyLeft })}</span> : <span className="text-muted/60">—</span> },
+      : r.hourlyLeft ? <span className="text-xs text-muted">{t("lim.carry", { n: r.hourlyLeft })}</span> : <span className="text-muted/60">—</span> },
     { key: "deduction", label: t("lim.colDeduction", { m: data ? fmtMonth(data.payMonth, lang) : "" }), align: "end",
       render: (r) => r.deduction ? <span className="font-semibold tabular text-danger" dir="ltr">{fmtNum(r.deduction)}</span> : <span className="text-muted/60">—</span> },
   ];
@@ -75,25 +75,25 @@ function Limits() {
         <Card>
           <CardHeader title={t("lim.limitTitle")} description={t("lim.limitHint")} actions={<Switch checked={!!lv.limitEnabled} disabled={!admin} onChange={(v) => put("limitEnabled", v)} />} />
           <div className={cn("space-y-4 p-5", off(!!lv.limitEnabled))}>
-            <div className="flex flex-wrap items-center gap-3 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               <span>{t("lim.allowed")}</span>{num("limitDays")}<span>{t("lim.daysEach")}</span>
               <Segmented size="sm" value={lv.limitPeriod} onChange={(v) => put("limitPeriod", v)} options={[{ value: "month", label: t("lim.month") }, { value: "year", label: t("lim.year") }]} />
             </div>
             <div>
-              <div className="mb-2 text-[12.5px] text-muted">{t("lim.types")}</div>
+              <div className="mb-2 text-xs text-muted">{t("lim.types")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {LIMIT_TYPES.map((k) => {
                   const on = (lv.limitTypes ?? []).includes(k);
                   return (
                     <button key={k} disabled={!admin} onClick={() => put("limitTypes", on ? lv.limitTypes.filter((x: string) => x !== k) : [...(lv.limitTypes ?? []), k])}
-                      className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px]", on ? "border-transparent bg-accent-soft font-medium text-accent-strong" : "border-border-strong text-muted hover:text-fg")}>
+                      className={cn("u-press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs", on ? "border-transparent bg-accent-soft font-medium text-accent-strong" : "border-border-strong text-muted hover:text-fg")}>
                       {on && <CircleCheck className="size-3.5" />}{to(k)}
                     </button>
                   );
                 })}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               <span>{t("lim.excessIs")}</span>
               <Segmented size="sm" value={lv.excessMode} onChange={(v) => put("excessMode", v)} options={[{ value: "daily", label: t("lim.daily") }, { value: "fixed", label: t("lim.fixed") }]} />
               {lv.excessMode === "fixed" && <>{num("excessAmount", "w-32")}<span className="text-muted">{t("lim.perDay")}</span></>}
@@ -105,30 +105,30 @@ function Limits() {
           <div className={cn("space-y-4 p-5", off(lv.hourlyEnabled !== false))}>
             <Segmented value={lv.hourlyMode} onChange={(v) => put("hourlyMode", v)} options={[{ value: "days", label: t("lim.hDays") }, { value: "amount", label: t("lim.hAmount") }]} />
             {lv.hourlyMode === "amount" ? (
-              <div className="flex flex-wrap items-center gap-3 text-[13px]"><span>{t("lim.hEach")}</span>{num("hourlyAmount", "w-32")}<span className="text-muted">IQD</span></div>
+              <div className="flex flex-wrap items-center gap-3 text-sm"><span>{t("lim.hEach")}</span>{num("hourlyAmount", "w-32")}<span className="text-muted">IQD</span></div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3 text-[13px]"><span>{t("lim.hEvery")}</span>{num("hourlyPerDay")}<span>{t("lim.hMakeDay")}</span></div>
+              <div className="flex flex-wrap items-center gap-3 text-sm"><span>{t("lim.hEvery")}</span>{num("hourlyPerDay")}<span>{t("lim.hMakeDay")}</span></div>
             )}
-            <div className="flex flex-wrap items-center gap-3 text-[13px]"><span>{t("lim.hFree")}</span>{num("hourlyFree")}<span className="text-muted">{t("lim.hFreeHint")}</span></div>
+            <div className="flex flex-wrap items-center gap-3 text-sm"><span>{t("lim.hFree")}</span>{num("hourlyFree")}<span className="text-muted">{t("lim.hFreeHint")}</span></div>
           </div>
         </Card>
       </div>
       {admin && (
         <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-2.5">
-          <span className="flex-1 text-[12.5px] text-muted">{t("lim.nextMonth")}</span>
+          <span className="flex-1 text-xs text-muted">{t("lim.nextMonth")}</span>
           <Button variant="primary" loading={busy} disabled={!dirty} onClick={save}><Save />{t("a.save")}</Button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-[13px] font-medium">{t("lim.usageFor")}</span>
+        <span className="text-sm font-medium">{t("lim.usageFor")}</span>
         <MonthPicker value={month} onChange={(v) => v && setMonth(v)} />
         <Checkbox checked={only} onChange={setOnly} label={t("lim.onlyOver")} />
-        <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: data?.rows.length ?? 0 })}</span>
+        <span className="ms-auto text-xs text-muted">{t("c.records", { n: data?.rows.length ?? 0 })}</span>
       </div>
       {loading && !data ? <SkeletonRows /> : (
         <Card className="overflow-hidden">
           <DataTable cols={cols} rows={data?.rows ?? []} onOpen={(r) => navigate("employees", r.id)}
-            empty={<div className="py-10 text-center text-[13px] text-muted">{t("lim.none")}</div>} />
+            empty={<div className="py-10 text-center text-sm text-muted">{t("lim.none")}</div>} />
         </Card>
       )}
     </div>
@@ -165,7 +165,7 @@ function Balances() {
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "full_name", desc: false });
   const cell = (b: any, over = false) => (
     <span className={cn("tabular", over && "font-semibold text-danger")}>{b.remaining ?? "—"}<span className="text-muted"> / {b.entitled}</span>
-      {b.pending ? <span className="ms-1 text-[11px] text-warning">(+{b.pending})</span> : null}</span>
+      {b.pending ? <span className="ms-1 text-2xs text-warning">(+{b.pending})</span> : null}</span>
   );
   const cols: Col<any>[] = [
     { key: "full_name", label: t("c.employee"), render: (r) => <EmployeeLink id={r.id} name={r.full_name} /> },
@@ -188,7 +188,7 @@ function Balances() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Input value={qLive} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }} placeholder={t("a.search")} className="w-64" />
         <Select value={year} onChange={(v) => setYear(v ?? String(y))} options={[y + 1, y, y - 1, y - 2, y - 3].map((n) => ({ value: String(n), label: String(n) }))} className="w-28" />
-        <span className="ms-auto text-[12.5px] text-muted">{t("c.records", { n: rows.length })}</span>
+        <span className="ms-auto text-xs text-muted">{t("c.records", { n: rows.length })}</span>
       </div>
       {loading && !data ? <SkeletonRows /> : (
         <Card className="overflow-hidden">

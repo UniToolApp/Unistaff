@@ -32,7 +32,7 @@
 - Hash router, lazy-loaded pages, a typed Arabic/English dictionary (`lib/i18n.tsx`; labels shared with the engine in `lib/i18n-more.ts`).
 - Generic list (`KindView`) and form (`RecordForm`) for every kind; pages add what is special (payroll sheet, leave balances, employee file).
 - The window frame is drawn by the app: title, version, and minimise / maximise / close on the right edge. There is no application icon inside the window and no close animation.
-- Navigation can sit at the top, either side or as a bottom dock, be reordered and hidden; motion follows `Uni-Transitions-and-Nav-Motion`, buttons follow `BUTTONS.md`.
+- Navigation can sit at the top, either side or as a bottom dock, be reordered and hidden; motion follows `Uni-Transitions-and-Nav-Motion`, components, colours and type follow [DESIGN.md](DESIGN.md).
 
 ## Files on disk
 

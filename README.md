@@ -30,7 +30,7 @@
 - **Leave and career:** a leave across the new year uses each year's balance, and entering an old promotion no longer changes the current grade.
 - **Safer data:** a damaged backup is refused before anything is touched, and Ctrl+Z restores a deletion.
 - **Forms:** closing with unsaved changes asks first, and Save stays in view at every text size.
-- **Bottom dock:** fits the window, groups the sections, and has search, theme and lock.
+- **Bottom dock:** macOS-style tiles that grow under the pointer, grouped by section, with search, theme and lock.
 - **Import:** Arabic Windows CSV files, dates such as 5/3/1990, and duplicates inside the file.
 
 Full list: [CHANGELOG.md](CHANGELOG.md).

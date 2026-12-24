@@ -1,4 +1,4 @@
-import { Layers, RefreshCw, RotateCw, ScanLine, Trash } from "lucide-react";
+import { RefreshCw, RotateCw, ScanLine, Trash } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSortable } from "../../lib/arrange";
 import { api, call, EngineError, type Job } from "../../lib/engine";
@@ -91,7 +91,7 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
   return (
     <Dialog open={open} onClose={close} width={photo ? 760 : 980} title={photo ? t("scan.photoTitle") : t("scan.title")} bodyClass="p-0"
       footer={<>
-        <span className="me-auto text-[12px] text-muted">{pages.length ? t("scan.pages", { n: pages.length }) : t("scan.hint")}</span>
+        <span className="me-auto text-xs text-muted">{pages.length ? t("scan.pages", { n: pages.length }) : t("scan.hint")}</span>
         <Button onClick={close}>{t("a.cancel")}</Button>
         <Button variant="primary" disabled={!pages.length || scanning} loading={saving} onClick={() => void save()}>{photo ? t("scan.usePhoto") : t("scan.save")}</Button>
       </>}>
@@ -108,7 +108,7 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
           </Field>
           {!photo && (
             <Field label={t("scan.source")}>
-              <Segmented value={source} onChange={setSource} className="w-full" options={[{ value: "flatbed", label: t("scan.flatbed") }, { value: "feeder", label: t("scan.feeder"), icon: <Layers /> }]} />
+              <Segmented value={source} onChange={setSource} className="w-full" options={[{ value: "flatbed", label: t("scan.flatbed") }, { value: "feeder", label: t("scan.feeder") }]} />
             </Field>
           )}
           <Field label={t("scan.mode")}>
@@ -118,18 +118,18 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
             <Segmented value={dpi} onChange={setDpi} className="w-full" options={["150", "200", "300"].map((v) => ({ value: v, label: v }))} />
           </Field>
           {!photo && <Field label={t("scan.fileName")}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("scan.defaultName")} /></Field>}
-          <Button variant="primary" className="h-11 w-full text-[14px]" disabled={!device || scanning} onClick={() => void scan()}>
+          <Button variant="primary" className="h-11 w-full text-base" disabled={!device || scanning} onClick={() => void scan()}>
             <ScanLine />{scanning ? t("scan.scanning") : pages.length && !photo ? t("scan.more") : t("scan.start")}
           </Button>
         </aside>
         <section className="relative min-w-0 overflow-y-auto p-5" style={{ maxHeight: "calc(62 * var(--vh))" }}>
-          {err && <div className="u-fade mb-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-[13px] text-danger">{err}</div>}
+          {err && <div className="u-fade mb-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{err}</div>}
           {pages.length === 0 && !scanning ? (
             <div className="grid h-full min-h-[380px] place-items-center text-center">
               <div>
                 <div className="u-scan-idle mx-auto mb-5 h-36 w-28 rounded-md border-2 border-dashed border-border-strong" />
-                <div className="text-[14px] font-semibold">{none ? t("scan.noDevice") : t("scan.emptyTitle")}</div>
-                <p className="mx-auto mt-1 max-w-xs text-[12.5px] text-muted">{none ? t("scan.noDeviceText") : t("scan.emptyText")}</p>
+                <div className="text-base font-semibold">{none ? t("scan.noDevice") : t("scan.emptyTitle")}</div>
+                <p className="mx-auto mt-1 max-w-xs text-xs text-muted">{none ? t("scan.noDeviceText") : t("scan.emptyText")}</p>
               </div>
             </div>
           ) : (
@@ -140,7 +140,7 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
                   <div className={cn("grid place-items-center overflow-hidden rounded bg-surface-2", photo ? "size-72" : "aspect-[3/4]")}>
                     <img src={p.thumb} alt="" draggable={false} className="max-h-full max-w-full transition-transform duration-300" style={{ transform: `rotate(${p.rotate}deg)` }} />
                   </div>
-                  <figcaption className="mt-1.5 flex items-center gap-1 text-[12px] text-muted">
+                  <figcaption className="mt-1.5 flex items-center gap-1 text-xs text-muted">
                     <span className="flex-1 tabular">{photo ? t("scan.preview") : t("scan.page", { n: i + 1 })}</span>
                     <button className="grid size-7 place-items-center rounded hover:bg-surface-2 hover:text-fg" title={t("scan.rotate")} aria-label={t("scan.rotate")}
                       onClick={() => setPages((ps) => ps.map((x) => (x.id === p.id ? { ...x, rotate: (x.rotate + 90) % 360 } : x)))}><RotateCw className="size-4" /></button>
@@ -152,7 +152,7 @@ export function ScanDialog({ open, onClose, onDone, name: defName = "", photo = 
               {scanning && (
                 <div className={cn("relative grid place-items-center overflow-hidden rounded-lg border border-accent/40 bg-accent-soft/40", photo ? "size-72" : "aspect-[3/4]")}>
                   <div className="u-scan-beam" />
-                  <span className="relative text-[12.5px] font-medium text-accent-strong">{t("scan.scanning")}</span>
+                  <span className="relative text-xs font-medium text-accent-strong">{t("scan.scanning")}</span>
                 </div>
               )}
             </div>

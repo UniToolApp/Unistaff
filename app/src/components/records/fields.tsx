@@ -79,11 +79,11 @@ export function Combo({ value, onChange, suggestions, invalid, builtIn = [], pla
       <Popover anchor={ref} open={open && (list.length > 0 || (!!shown.trim() && !exact))} onClose={() => setOpen(false)}>
         <div className="max-h-64 overflow-y-auto p-1">
           {shown.trim() && !exact && (
-            <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] text-muted"><Plus className="size-3.5 shrink-0 text-accent" />
+            <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted"><Plus className="size-3.5 shrink-0 text-accent" />
               <span className="truncate">{t("list.newValue", { v: shown.trim() })}</span></div>
           )}
           {list.map((o, i) => (
-            <button key={o.value} type="button" className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-[13px] hover:bg-surface-2", i === active && "bg-surface-2")}
+            <button key={o.value} type="button" className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-surface-2", i === active && "bg-surface-2")}
               onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.value)}>
               <span className="min-w-0 flex-1 truncate">{o.label}</span>{o.value === value && <Check className="size-3.5 shrink-0 text-accent" />}
             </button>
@@ -152,7 +152,7 @@ export function MoneyInput({ value, onChange, invalid, suffix }: { value: any; o
           const v = latinDigits(e.target.value).replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
           setText(v); onChange(v === "" || v === "." ? null : Number(v));
         }} />
-      {suffix && <span className="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-[11px] text-muted" dir="ltr">{suffix}</span>}
+      {suffix && <span className="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-2xs text-muted" dir="ltr">{suffix}</span>}
     </div>
   );
 }

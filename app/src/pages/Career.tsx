@@ -5,7 +5,7 @@ import { KindView } from "../components/records/KindView";
 import { RecordForm } from "../components/records/RecordForm";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Card, PageHeader, Stat } from "../components/ui/card";
+import { Card, PageHeader, StatBar, StatCell } from "../components/ui/card";
 import { Segmented } from "../components/ui/controls";
 import { Input } from "../components/ui/input";
 import { EmptyState, SkeletonRows, Tabs } from "../components/ui/misc";
@@ -61,11 +61,11 @@ function Due() {
   const dueN = rows.filter((r) => r.status === "due").length;
   return (
     <>
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Stat label={t("car.status.due")} value={dueN} tone={dueN ? "danger" : "neutral"} />
-        <Stat label={t("car.status.soon")} value={rows.length - dueN} tone="warning" />
-        <Stat label={to("promotion")} value={rows.filter((r) => r.kind === "promotion").length} tone="accent" />
-      </div>
+      <StatBar className="mb-5">
+        <StatCell label={t("car.status.due")} value={dueN} tone={dueN ? "danger" : undefined} />
+        <StatCell label={t("car.status.soon")} value={rows.length - dueN} tone="warning" />
+        <StatCell label={to("promotion")} value={rows.filter((r) => r.kind === "promotion").length} />
+      </StatBar>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Input value={qLive} onChange={(e) => { setQLive(e.target.value); setQd(e.target.value); }} placeholder={t("a.search")} className="w-64" />
         <Segmented value={within} onChange={setWithin} options={[{ value: "60", label: t("car.within", { n: 60 }) }, { value: "180", label: t("car.within", { n: 180 }) }, { value: "365", label: t("car.within", { n: 365 }) }]} />

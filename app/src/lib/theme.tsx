@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { reducedMotion } from "./utils";
 
 export type Theme = "light" | "dark" | "system";
 export type Accent = "green" | "blue" | "orange" | "graphite";
@@ -43,14 +44,32 @@ export function applyLook(l: Look) {
   else delete r.dataset.motion;
 }
 
-/** Colour changes crossfade as one snapshot (cheap), instead of transitioning every element. */
-export function animateThemeChange(apply: () => void = () => undefined) {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+/** Accent, bar colour and background cross-fade for a moment. */
+function fade(apply: () => void) {
   const root = document.documentElement;
-  if (!doc.startViewTransition || root.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
-  root.classList.add("u-theme-vt");
-  const vt = doc.startViewTransition(apply) as { finished?: Promise<void> };
-  void vt.finished?.finally(() => root.classList.remove("u-theme-vt"));
+  if (!reducedMotion()) {
+    root.classList.add("u-theme-anim");
+    window.setTimeout(() => root.classList.remove("u-theme-anim"), 380);
+  }
+  apply();
+}
+
+// where the user last clicked: a light/dark switch spreads from there
+let lastPointer: { x: number; y: number; at: number } | null = null;
+window.addEventListener("pointerdown", (e) => { lastPointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+
+/** Switch light/dark with the new theme growing as a circle from the click (or from the top corner). */
+function reveal(apply: () => void) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
+  const root = document.documentElement;
+  if (!doc.startViewTransition || reducedMotion()) { fade(apply); return; }
+  const p = lastPointer && Date.now() - lastPointer.at < 1500 ? lastPointer : { x: root.dir === "rtl" ? 40 : window.innerWidth - 40, y: 30 };
+  const r = Math.hypot(Math.max(p.x, window.innerWidth - p.x), Math.max(p.y, window.innerHeight - p.y));
+  root.classList.add("vt-theme");
+  const vt = doc.startViewTransition(apply);
+  vt.ready.then(() => root.animate({ clipPath: [`circle(0px at ${p.x}px ${p.y}px)`, `circle(${r}px at ${p.x}px ${p.y}px)`] },
+    { duration: 650, easing: "cubic-bezier(.55,.05,.25,1)", pseudoElement: "::view-transition-new(root)" })).catch(() => undefined);
+  void vt.finished.finally(() => root.classList.remove("vt-theme"));
 }
 
 interface ThemeCtx { look: Look; set: (patch: Partial<Look>) => void; reset: () => void; dark: boolean }
@@ -62,7 +81,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => { applyLook(look); }, [look]);
   useEffect(() => {
     const m = mq();
-    const on = () => { if (look.theme === "system") animateThemeChange(() => { applyLook(look); force((x) => x + 1); }); };
+    const on = () => { if (look.theme === "system") reveal(() => { applyLook(look); force((x) => x + 1); }); };
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
   }, [look]);
@@ -72,12 +91,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const n = { ...cur.current, ...patch };
     for (const [k, v] of Object.entries(patch)) localStorage.setItem(P + k, String(v));
     const apply = () => { applyLook(n); cur.current = n; flushSync(() => setLook(n)); };
-    if ("theme" in patch || "accent" in patch || "navTone" in patch) animateThemeChange(apply);
+    if ("theme" in patch && resolvedTheme(n.theme) !== document.documentElement.dataset.theme) reveal(apply);
+    else if ("accent" in patch || "navTone" in patch || "backdrop" in patch) fade(apply);
     else apply();
   }, []);
   const reset = useCallback(() => {
     Object.keys(DEF).forEach((k) => localStorage.removeItem(P + k));
-    animateThemeChange(() => { applyLook(DEF); flushSync(() => setLook(DEF)); });
+    fade(() => { applyLook(DEF); flushSync(() => setLook(DEF)); });
   }, []);
   return <Ctx.Provider value={{ look, set, reset, dark: resolvedTheme(look.theme) === "dark" }}>{children}</Ctx.Provider>;
 }

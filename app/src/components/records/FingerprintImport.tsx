@@ -71,7 +71,7 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
   return (
     <Dialog open={open} onClose={close} width={res ? 1080 : 620} title={t("fp.title")}
       footer={res ? <>
-        <span className="me-auto flex items-center gap-3 text-[12.5px] text-muted">
+        <span className="me-auto flex items-center gap-3 text-xs text-muted">
           <Switch checked={approve} onChange={setApprove} label={t("fp.approve")} />
         </span>
         <Button onClick={reset}>{t("fp.other")}</Button>
@@ -82,13 +82,13 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
           <button onClick={async () => { const [f] = await pickFiles({ multiple: false, extensions: ["xlsx", "xls", "csv", "txt"], name: "Excel" }); if (f) void load(f); }}
             className="u-press flex w-full flex-col items-center rounded-xl border-2 border-dashed border-border-strong px-6 py-10 text-center hover:border-accent hover:bg-accent-soft/30">
             <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-strong"><Fingerprint className="size-7" /></span>
-            <span className="text-[14.5px] font-semibold">{busy ? t("fp.reading") : t("fp.pick")}</span>
-            <span className="mt-1 max-w-md text-[12.5px] text-muted">{t("fp.pickText")}</span>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] text-accent"><Upload className="size-4" />{t("c.dropFiles")}</span>
+            <span className="text-base font-semibold">{busy ? t("fp.reading") : t("fp.pick")}</span>
+            <span className="mt-1 max-w-md text-xs text-muted">{t("fp.pickText")}</span>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-xs text-accent"><Upload className="size-4" />{t("c.dropFiles")}</span>
           </button>
           {cols && file && (
             <div className="mt-5 rounded-lg border border-border p-4">
-              <div className="mb-3 text-[13px] font-semibold">{t("fp.mapTitle")}</div>
+              <div className="mb-3 text-sm font-semibold">{t("fp.mapTitle")}</div>
               <div className="grid gap-3 sm:grid-cols-3">
                 {(["id", "name", "datetime", "date", "in", "out"] as const).map((k) => (
                   <Field key={k} label={t(`fp.col.${k}` as Key)}>
@@ -104,7 +104,7 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <Badge>{file?.name}</Badge>
             <span>{t("fp.rulesLine", { s: rl.morningStart, g: rl.graceMinutes, a: rl.absentAfterMinutes })}</span>
             <button className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => { close(); navigate("settings", "rules"); }}><Settings2 className="size-3.5" />{t("fp.editRules")}</button>
@@ -115,8 +115,8 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
               return (
                 <button key={d || "all"} onClick={() => setDay(d)}
                   className={cn("u-press shrink-0 rounded-lg border px-3 py-2 text-start", day === d ? "border-primary bg-primary text-primary-fg" : "border-border hover:bg-surface-2")}>
-                  <div className="text-[12.5px] font-semibold">{d ? fmtDate(d, lang) : t("c.all")}</div>
-                  {s && <div className={cn("mt-0.5 flex gap-2 text-[11px] tabular", day === d ? "opacity-85" : "text-muted")}>
+                  <div className="text-xs font-semibold">{d ? fmtDate(d, lang) : t("c.all")}</div>
+                  {s && <div className={cn("mt-0.5 flex gap-2 text-2xs tabular", day === d ? "opacity-85" : "text-muted")}>
                     <span>✓{s.present}</span><span className={day === d ? "" : "text-warning"}>⏱{s.late}</span><span className={day === d ? "" : "text-danger"}>✕{s.absent}</span></div>}
                 </button>
               );
@@ -130,20 +130,20 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
             <div className="max-h-[calc(46*var(--vh))] overflow-auto rounded-lg border border-border">
-              <table className="w-full text-[13px]">
-                <thead className="sticky top-0 bg-surface-2 text-[12px] text-muted"><tr>
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-surface-2 text-xs text-muted"><tr>
                   {["c.employee", "fp.date", "fp.col.in", "fp.col.out", "fp.status"].map((k) => <th key={k} className="px-3 py-2 text-start font-semibold">{t(k as Key)}</th>)}
                 </tr></thead>
                 <tbody>
                   {rows.slice(0, 800).map((r) => (
                     <tr key={r.employee_id + r.date} className="border-t border-border">
-                      <td className="px-3 py-1.5">{r.employee_name} <span className="text-[11px] text-muted">· <bdi>#{r.fp_id}</bdi></span></td>
+                      <td className="px-3 py-1.5">{r.employee_name} <span className="text-2xs text-muted">· <bdi>#{r.fp_id}</bdi></span></td>
                       <td className="px-3 py-1.5 text-muted">{fmtDate(r.date, lang)}</td>
                       <td className="px-3 py-1.5 tabular"><bdi>{r.check_in ?? "—"}</bdi></td>
                       <td className="px-3 py-1.5 tabular"><bdi>{r.check_out ?? "—"}</bdi></td>
                       <td className="px-3 py-1.5">
                         <Badge tone={TONE[r.status as Status]} dot>{t(`fp.st.${r.status}` as Key)}{r.late_minutes > 0 && ` · ${t("c.minutes", { n: r.late_minutes })}`}</Badge>
-                        {r.recorded && <span className="ms-2 text-[11px] text-muted">{t("fp.recorded")}</span>}
+                        {r.recorded && <span className="ms-2 text-2xs text-muted">{t("fp.recorded")}</span>}
                       </td>
                     </tr>
                   ))}
@@ -152,14 +152,14 @@ export function FingerprintImport({ open, onClose, onDone }: { open: boolean; on
               </table>
             </div>
             <aside className="space-y-2">
-              <div className="text-[13px] font-semibold">{t("fp.unmatched", { n: res.unmatched.length })}</div>
-              {!res.unmatched.length ? <div className="rounded-lg bg-success-soft px-3 py-2.5 text-[12.5px] text-success">{t("fp.allMatched")}</div> : (
+              <div className="text-sm font-semibold">{t("fp.unmatched", { n: res.unmatched.length })}</div>
+              {!res.unmatched.length ? <div className="rounded-lg bg-success-soft px-3 py-2.5 text-xs text-success">{t("fp.allMatched")}</div> : (
                 <>
-                  <p className="text-[12px] text-muted">{t("fp.unmatchedHint")}</p>
+                  <p className="text-xs text-muted">{t("fp.unmatchedHint")}</p>
                   <ul className="max-h-[calc(38*var(--vh))] space-y-2 overflow-y-auto">
                     {res.unmatched.map((u: any) => (
                       <li key={u.fp_id} className="rounded-lg border border-border p-2.5">
-                        <div className="mb-1.5 flex items-center gap-2 text-[12.5px]"><b dir="ltr">#{u.fp_id}</b><span className="truncate text-muted">{u.name}</span></div>
+                        <div className="mb-1.5 flex items-center gap-2 text-xs"><b dir="ltr">#{u.fp_id}</b><span className="truncate text-muted">{u.name}</span></div>
                         <div className="flex gap-1.5">
                           <div className="min-w-0 flex-1"><RefPicker kind="employees" size="sm" value={links[u.fp_id] ?? null} onChange={(v) => setLinks((l) => ({ ...l, [u.fp_id]: v }))} placeholder={t("c.employee")} /></div>
                           <Button size="icon" variant="ghost" className="size-8" disabled={!links[u.fp_id]} aria-label={t("fp.link")} title={t("fp.link")} onClick={() => void link(u.fp_id)}><Link2 /></Button>

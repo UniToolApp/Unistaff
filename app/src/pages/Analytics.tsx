@@ -1,6 +1,6 @@
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { Card, CardHeader, Stat } from "../components/ui/card";
+import { Card, CardHeader, StatBar, StatCell } from "../components/ui/card";
 import { Bars, Columns } from "../components/ui/charts";
 import { Segmented } from "../components/ui/controls";
 import { SkeletonRows } from "../components/ui/misc";
@@ -32,12 +32,12 @@ export function Analytics() {
         <CalendarDays className="size-4 text-muted" />
         <Segmented value={year} onChange={setYear} options={[y - 2, y - 1, y].map((n) => ({ value: String(n), label: String(n) }))} />
       </div>
-      <div className="u-stagger grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {a.payroll && <Stat compact label={t("an.payTotal")} value={fmtNum(payTotal)} hint={t("an.payMonths", { n: payMonths })} />}
-        {a.leaves && <Stat compact label={t("an.leaveDays")} value={fmtNum(sum(a.leaves, "days"))} hint={t("an.requests", { n: sum(a.leaves, "requests") })} />}
-        {a.attendance && <Stat compact label={t("an.absenceDays")} value={fmtNum(sum(a.attendance, "absence"))} hint={t("an.lateTimes", { n: sum(a.attendance, "late") })} />}
-        {a.recognition && <Stat compact label={t("an.thanks")} value={fmtNum(sum(a.recognition, "thanks"))} hint={t("an.penalties", { n: sum(a.recognition, "penalties") })} />}
-      </div>
+      <StatBar>
+        {a.payroll && <StatCell label={t("an.payTotal")} value={fmtNum(payTotal)} hint={t("an.payMonths", { n: payMonths })} />}
+        {a.leaves && <StatCell label={t("an.leaveDays")} value={fmtNum(sum(a.leaves, "days"))} hint={t("an.requests", { n: sum(a.leaves, "requests") })} />}
+        {a.attendance && <StatCell label={t("an.absenceDays")} value={fmtNum(sum(a.attendance, "absence"))} hint={t("an.lateTimes", { n: sum(a.attendance, "late") })} />}
+        {a.recognition && <StatCell label={t("an.thanks")} value={fmtNum(sum(a.recognition, "thanks"))} hint={t("an.penalties", { n: sum(a.recognition, "penalties") })} />}
+      </StatBar>
       <div className="grid gap-4 xl:grid-cols-2">
         {can("finance") && a.payroll && (
           <Card className="xl:col-span-2"><CardHeader title={t("an.payroll")} description={t("an.payrollSub")} />

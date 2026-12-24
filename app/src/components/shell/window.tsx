@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isTauri } from "../../lib/engine";
 import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
+import { BrandMark } from "../BrandMark";
 
 async function win() {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -49,8 +50,8 @@ export function TitleBar({ version }: { version?: string }) {
   return (
     <div dir="ltr" data-tauri-drag-region className="chrome relative z-[60] flex h-8 shrink-0 items-center bg-sidebar ps-3 text-sidebar-fg"
       style={{ borderBottom: "1px solid var(--sidebar-line)" }}>
-      <span data-tauri-drag-region className="font-kufi text-[12.5px] font-bold text-sidebar-strong">UniStaff</span>
-      {version && <span data-tauri-drag-region className="ms-2 text-[11px] text-sidebar-muted">v{version}</span>}
+      <span data-tauri-drag-region className="flex items-center gap-2 font-display text-xs font-semibold text-sidebar-strong"><BrandMark className="pointer-events-none size-4" />UniStaff</span>
+      {version && <span data-tauri-drag-region className="ms-2 text-2xs text-sidebar-muted">v{version}</span>}
       <div data-tauri-drag-region className="h-full flex-1" />
       <WindowControls height={32} />
     </div>

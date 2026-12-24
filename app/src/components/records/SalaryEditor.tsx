@@ -88,7 +88,7 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
   return (
     <Dialog open={!!employeeId} onClose={() => void close()} width={760} title={emp ? `${t("sal.title")} · ${emp.full_name}` : t("sal.title")}
       footer={<>
-        <span className="me-auto text-[12px] text-muted">{t("sal.hint")}</span>
+        <span className="me-auto text-xs text-muted">{t("sal.hint")}</span>
         <Button onClick={() => void close()}>{t("a.cancel")}</Button>
         <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>{t("a.save")}</Button>
       </>}>
@@ -96,7 +96,7 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_230px]">
           <div className="min-w-0 space-y-5">
             <section>
-              <h3 className="mb-3 text-[13px] font-semibold text-muted">{t("sal.basic")}</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted">{t("sal.basic")}</h3>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Field label={tf("nominal_salary")} className="col-span-2">{num("nominal_salary")}</Field>
                 <Field label={tf("grade")}>{num("grade")}</Field>
@@ -109,22 +109,22 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
             </section>
             {eveningOk && (
               <section>
-                <h3 className="mb-3 text-[13px] font-semibold text-muted">{tf("shift")}</h3>
+                <h3 className="mb-3 text-sm font-semibold text-muted">{tf("shift")}</h3>
                 <div className="flex flex-wrap items-end gap-3">
                   <Segmented value={emp.shift || "morning"} onChange={(v) => set("shift", v)}
-                    options={[{ value: "morning", label: to("morning"), icon: <Sun /> }, { value: "evening", label: to("evening"), icon: <Moon /> }, { value: "both", label: to("both") }]} />
+                    options={[{ value: "morning", label: to("morning") }, { value: "evening", label: to("evening") }, { value: "both", label: to("both") }]} />
                   {(emp.shift === "evening" || emp.shift === "both") && <Field label={tf("evening_salary")} className="w-44">{num("evening_salary")}</Field>}
                 </div>
               </section>
             )}
             <section>
               <div className="mb-2 flex items-center">
-                <h3 className="flex-1 text-[13px] font-semibold text-muted">{t("sal.items")}</h3>
+                <h3 className="flex-1 text-sm font-semibold text-muted">{t("sal.items")}</h3>
                 <Button size="sm" variant="ghost" onClick={() => setItems((xs) => [...xs, { key: Math.random().toString(36).slice(2), item_type: "allowance", name: "", amount: null, percent: null, recurring: true, shift: "morning" }])}>
                   <Plus />{t("sal.addItem")}
                 </Button>
               </div>
-              {!items.length ? <div className="rounded-lg border border-dashed border-border py-5 text-center text-[12.5px] text-muted">{t("sal.noItems")}</div> : (
+              {!items.length ? <div className="rounded-lg border border-dashed border-border py-5 text-center text-xs text-muted">{t("sal.noItems")}</div> : (
                 <ul className="space-y-2">
                   {items.map((it, i) => (
                     <li key={it.key} className="grid grid-cols-[110px_minmax(0,1fr)_110px_70px_auto] items-center gap-2 rounded-lg bg-surface-2/60 p-2">
@@ -143,9 +143,9 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
             </section>
           </div>
           <aside className="space-y-2 md:border-s md:border-border md:ps-5">
-            <h3 className="text-[13px] font-semibold text-muted">{t("sal.preview")}</h3>
+            <h3 className="text-sm font-semibold text-muted">{t("sal.preview")}</h3>
             {(preview ?? []).map((l) => (
-              <div key={l.shift} className="rounded-lg bg-surface-2 p-3 text-[12.5px]">
+              <div key={l.shift} className="rounded-lg bg-surface-2 p-3 text-xs">
                 <div className="mb-1 flex items-center gap-1.5 text-muted">{l.shift === "evening" ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}{to(l.shift)}</div>
                 {(["nominal", "allowances", "deductions"] as const).map((k) => (
                   <div key={k} className="flex justify-between"><span className="text-muted">{tf(k)}</span><span className={cn("tabular", k === "deductions" && "text-danger")} dir="ltr">{fmtNum(l[k])}</span></div>
@@ -154,7 +154,7 @@ export function SalaryEditor({ employeeId, month = thisMonth(), onClose, onSaved
               </div>
             ))}
             {net !== null && preview && preview.length > 1 && (
-              <div className="flex items-baseline justify-between rounded-lg bg-primary px-3 py-2 text-primary-fg"><span className="text-[12px]">{t("sal.total")}</span><b className="tabular text-[17px]" dir="ltr">{fmtNum(net)}</b></div>
+              <div className="flex items-baseline justify-between rounded-lg bg-primary px-3 py-2 text-primary-fg"><span className="text-xs">{t("sal.total")}</span><b className="tabular text-lg" dir="ltr">{fmtNum(net)}</b></div>
             )}
           </aside>
         </div>

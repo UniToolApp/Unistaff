@@ -51,7 +51,7 @@ export default function Updates() {
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
           <Card className="p-6">
-            {!data && checking ? <SkeletonRows rows={2} /> : err ? (
+            {!data && checking ? <SkeletonRows bare rows={2} /> : err ? (
               <EmptyState small title={errorText(t, err)} action={<Button onClick={() => void check(true)}>{t("upd.check")}</Button>} />
             ) : data && (
               <div className="flex flex-wrap items-center gap-5">
@@ -59,8 +59,8 @@ export default function Updates() {
                   {data.available ? <CircleArrowDown className="size-6" /> : <Rocket className="size-6" />}
                 </div>
                 <div className="flex-1">
-                  <div className="text-[17px] font-semibold">{data.available ? t("upd.available", { v: latest.version }) : t("upd.upToDate")}</div>
-                  <div className="text-[12.5px] text-muted">{t("upd.current")}: <span dir="ltr">{data.current}</span></div>
+                  <div className="text-lg font-semibold">{data.available ? t("upd.available", { v: latest.version }) : t("upd.upToDate")}</div>
+                  <div className="text-xs text-muted">{t("upd.current")}: <span dir="ltr">{data.current}</span></div>
                 </div>
                 {data.available && !ready && <Button variant="primary" size="lg" onClick={() => void download(latest.version)}><CircleArrowDown />{t("upd.download")}</Button>}
                 {ready && <Button variant="primary" size="lg" loading={busy} onClick={install}><Rocket />{t("upd.install")}</Button>}
@@ -77,9 +77,9 @@ export default function Updates() {
                       <span className="font-semibold" dir="ltr">v{r.version}</span>
                       {r.tag === latest?.tag && <Badge tone="accent">{t("upd.latest")}</Badge>}
                       {r.version === data.current && <Badge tone="success" dot>{t("upd.installed")}</Badge>}
-                      <span className="ms-auto text-[12px] text-muted">{r.date ? fmtDate(r.date, lang) : ""}</span>
+                      <span className="ms-auto text-xs text-muted">{r.date ? fmtDate(r.date, lang) : ""}</span>
                     </div>
-                    {r.notes && <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted" dir="auto">{r.notes}</div>}
+                    {r.notes && <div className="whitespace-pre-wrap text-sm leading-relaxed text-muted" dir="auto">{r.notes}</div>}
                   </li>
                 ))}
               </ol>

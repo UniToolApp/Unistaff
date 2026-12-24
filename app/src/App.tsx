@@ -99,7 +99,7 @@ function Shell({ version }: { version: string }) {
           className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
           {upd.available && !hideBanner && page !== "updates" && (
             <div className="u-fade-up mx-auto mt-4 flex w-full max-w-[1680px] items-center gap-3 px-6 lg:px-8 2xl:px-12">
-              <div className="flex flex-1 items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-2.5 text-[13px] text-accent-strong">
+              <div className="flex flex-1 items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-2.5 text-sm text-accent-strong">
                 <CircleArrowDown className="size-4" />
                 <span className="flex-1">{t("upd.banner", { v: upd.version ?? "" })}</span>
                 <Button size="sm" variant="primary" onClick={() => navigate("updates")}>{t("upd.view")}</Button>
